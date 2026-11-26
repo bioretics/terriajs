@@ -140,6 +140,8 @@ interface InitSourceBase {
   name?: string;
   /** Severity to use for errors caught while loading/applying this initSource */
   errorSeverity?: TerriaErrorSeverity;
+  /** When true, workbench items apply catalogue access control with a single summary message. */
+  fromShareRestore?: boolean;
 }
 
 export type InitSource =

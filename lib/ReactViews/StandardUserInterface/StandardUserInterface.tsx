@@ -50,6 +50,7 @@ import QueryWindow from "../QueryWindow/QueryWindow";
 import { MessageModal } from "../MessageModal/MessageModal";
 import ViewshedPanel from "../Viewshed/ViewshedPanel";
 import LoginPanel from "../Login/LoginPanel";
+import { showShareRestoreAccessSummaryMessage } from "../../Models/Authentication/CatalogAccessControl";
 
 export const animationDuration = 250;
 
@@ -101,6 +102,14 @@ const StandardUserInterfaceBase: React.FC<StandardUserInterfaceProps> =
 
     /* eslint-disable-next-line react-hooks/exhaustive-deps */
     useEffect(resizeListener, [props.minimumLargeScreenWidth]);
+
+    useEffect(() => {
+      const summary = props.terria.shareRestoreAccessSummary;
+      if (summary && summary.skipped.length > 0) {
+        showShareRestoreAccessSummaryMessage(summary);
+      }
+      /* eslint-disable-next-line react-hooks/exhaustive-deps */
+    }, [props.terria.shareRestoreAccessPromptShown]);
 
     useEffect(() => {
       if (

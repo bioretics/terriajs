@@ -5,7 +5,10 @@ import {
   getCatalogAllowedGroups,
   getCatalogMemberHideWhenUnauthorized,
   getCatalogUseAuthentication,
-  isCatalogMemberVisible
+  isCatalogMemberAccessControlled,
+  isCatalogMemberVisible,
+  showShareRestoreAccessSummaryMessage,
+  summarizeShareWorkbenchAccess
 } from "../../../lib/Models/Authentication/CatalogAccessControl";
 import CatalogGroup from "../../../lib/Models/Catalog/CatalogGroup";
 import WebMapServiceCatalogItem from "../../../lib/Models/Catalog/Ows/WebMapServiceCatalogItem";
@@ -221,6 +224,57 @@ describe("Catalogue access control", () => {
     expect(canAccessCatalogMember(hiddenPartnerItem)).toBe(true);
     expect(canAccessCatalogMember(visiblePartnerItem)).toBe(true);
     expect(isCatalogMemberVisible(hiddenPartnerItem)).toBe(true);
+  });
+
+  describe("share restore access", () => {
+    it("classifies public and restricted members for share restore", () => {
+      const publicItem = new WebMapServiceCatalogItem("public-item", terria);
+      expect(isCatalogMemberAccessControlled(publicItem)).toBe(false);
+
+      const summary = summarizeShareWorkbenchAccess([publicItem, item]);
+      expect(summary.loaded).toEqual([publicItem]);
+      expect(summary.skipped).toEqual([
+        { item, reason: "authenticationRequired" }
+      ]);
+    });
+
+    it("loads restricted members when the user is authorised", () => {
+      const publicItem = new WebMapServiceCatalogItem("public-item", terria);
+      runInAction(() => {
+        terria.userAuthToken = "test-token";
+        terria.userProfile = "regione";
+      });
+
+      const summary = summarizeShareWorkbenchAccess([publicItem, item]);
+      expect(summary.loaded).toEqual([publicItem, item]);
+      expect(summary.skipped).toEqual([]);
+    });
+
+    it("reports accessDenied when authenticated without a matching group", () => {
+      runInAction(() => {
+        terria.userAuthToken = "test-token";
+        terria.userProfile = "basic";
+      });
+
+      const summary = summarizeShareWorkbenchAccess([item]);
+      expect(summary.loaded).toEqual([]);
+      expect(summary.skipped[0].reason).toBe("accessDenied");
+    });
+
+    it("shows one summary modal when layers were skipped", () => {
+      showShareRestoreAccessSummaryMessage(
+        summarizeShareWorkbenchAccess([item])
+      );
+      expect(terria.messageModal?.isVisible).toBe(true);
+    });
+
+    it("does not show a modal when every layer can load", () => {
+      const publicItem = new WebMapServiceCatalogItem("public-item", terria);
+      showShareRestoreAccessSummaryMessage(
+        summarizeShareWorkbenchAccess([publicItem])
+      );
+      expect(terria.messageModal).toBeUndefined();
+    });
   });
 
   describe("group inheritance", () => {

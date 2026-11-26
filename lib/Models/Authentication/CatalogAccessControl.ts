@@ -1,5 +1,6 @@
 import i18next from "i18next";
 import { runInAction } from "mobx";
+import { getName } from "../../ModelMixins/CatalogMemberMixin";
 import { BaseModel } from "../Definition/Model";
 
 type CatalogAccessControlledMember = BaseModel & {
@@ -134,4 +135,96 @@ export function ensureCatalogMemberAccess(item: BaseModel): boolean {
 
   showCatalogAccessDeniedMessage(item);
   return false;
+}
+
+/** True when the member has a group restriction (directly or inherited). */
+export function isCatalogMemberAccessControlled(item: BaseModel): boolean {
+  return getCatalogAllowedGroups(item) !== undefined;
+}
+
+/** Whether this member may be loaded when restoring a share/init snapshot. */
+export function canRestoreCatalogMemberOnShare(item: BaseModel): boolean {
+  return canAccessCatalogMember(item);
+}
+
+export type ShareRestoreSkipReason = "authenticationRequired" | "accessDenied";
+
+export interface ShareRestoreAccessSummary {
+  loaded: BaseModel[];
+  skipped: Array<{ item: BaseModel; reason: ShareRestoreSkipReason }>;
+}
+
+function shareRestoreSkipReason(item: BaseModel): ShareRestoreSkipReason {
+  return item.terria.isAuthenticated
+    ? "accessDenied"
+    : "authenticationRequired";
+}
+
+/**
+ * Splits share workbench candidates into loadable and skipped access-controlled
+ * members, preserving order among loadable items.
+ */
+export function summarizeShareWorkbenchAccess(
+  candidates: readonly BaseModel[]
+): ShareRestoreAccessSummary {
+  const loaded: BaseModel[] = [];
+  const skipped: ShareRestoreAccessSummary["skipped"] = [];
+
+  candidates.forEach((item) => {
+    if (canAccessCatalogMember(item)) {
+      loaded.push(item);
+    } else if (isCatalogMemberAccessControlled(item)) {
+      skipped.push({ item, reason: shareRestoreSkipReason(item) });
+    } else {
+      loaded.push(item);
+    }
+  });
+
+  return { loaded, skipped };
+}
+
+/** One aggregated modal after share restore when some restricted layers were skipped. */
+export function showShareRestoreAccessSummaryMessage(
+  summary: ShareRestoreAccessSummary
+): void {
+  if (summary.skipped.length === 0) {
+    return;
+  }
+
+  const names = summary.skipped.map(({ item }) => getName(item)).join(", ");
+  const authCount = summary.skipped.filter(
+    (s) => s.reason === "authenticationRequired"
+  ).length;
+  const deniedCount = summary.skipped.filter(
+    (s) => s.reason === "accessDenied"
+  ).length;
+  const count = summary.skipped.length;
+  const terria = summary.skipped[0].item.terria;
+
+  let headerKey: string;
+  let messageKey: string;
+
+  if (authCount === count) {
+    headerKey = "access.authenticationRequiredTitle";
+    messageKey = "share.restoreSkippedAuthenticationMessage";
+  } else if (deniedCount === count) {
+    headerKey = "access.accessDeniedTitle";
+    messageKey = "share.restoreSkippedAccessDeniedMessage";
+  } else {
+    headerKey = "share.restoreSkippedMixedTitle";
+    messageKey = "share.restoreSkippedMixedMessage";
+  }
+
+  runInAction(() => {
+    terria.messageModal = {
+      isVisible: true,
+      header: i18next.t(headerKey),
+      message: i18next.t(messageKey, {
+        count,
+        names,
+        authCount,
+        deniedCount
+      })
+    };
+  });
 }
