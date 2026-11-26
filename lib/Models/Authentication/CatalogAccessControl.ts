@@ -154,6 +154,26 @@ export interface ShareRestoreAccessSummary {
   skipped: Array<{ item: BaseModel; reason: ShareRestoreSkipReason }>;
 }
 
+/** Layers deferred during share restore until the user signs in. */
+export interface ShareRestorePendingLogin {
+  itemUniqueIds: readonly string[];
+  displayNames?: readonly string[];
+}
+
+export function partitionShareRestoreSkips(
+  summary: ShareRestoreAccessSummary
+): {
+  authRequired: ShareRestoreAccessSummary["skipped"];
+  accessDenied: ShareRestoreAccessSummary["skipped"];
+} {
+  return {
+    authRequired: summary.skipped.filter(
+      (s) => s.reason === "authenticationRequired"
+    ),
+    accessDenied: summary.skipped.filter((s) => s.reason === "accessDenied")
+  };
+}
+
 function shareRestoreSkipReason(item: BaseModel): ShareRestoreSkipReason {
   return item.terria.isAuthenticated
     ? "accessDenied"

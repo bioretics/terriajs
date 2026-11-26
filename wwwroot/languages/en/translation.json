@@ -398,7 +398,12 @@
     "importExportMapTitle": "Save/Load from file",
     "importExportMapExplanation": "Import or export current map view and layers to a file",
     "importMapButton": "Load",
-    "exportMapButton": "Save"
+    "exportMapButton": "Save",
+    "restoreLoginPromptMessage": "This shared map includes {{count}} protected layer(s): {{names}}. Sign in to load them on the map.",
+    "restoreSkippedAuthenticationMessage": "{{count}} layer(s) from this share were not loaded because you are not logged in: {{names}}. Log in and open the link again to view them.",
+    "restoreSkippedAccessDeniedMessage": "{{count}} layer(s) from this share were not loaded because your account is not authorised: {{names}}.",
+    "restoreSkippedMixedTitle": "Some shared layers were not loaded",
+    "restoreSkippedMixedMessage": "{{authCount}} layer(s) require you to log in and {{deniedCount}} layer(s) are not available for your account. Not loaded: {{names}}. Log in with an authorised account and open the link again."
   },
   "countDatasets": {
     "btnText": "Start",

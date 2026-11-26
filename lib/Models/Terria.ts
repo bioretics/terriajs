@@ -129,7 +129,10 @@ import TimelineStack from "./TimelineStack";
 import { isViewerMode, setViewerMode, MapViewersKey } from "./ViewerMode";
 import Workbench from "./Workbench";
 import {
+  canAccessCatalogMember,
+  partitionShareRestoreSkips,
   ShareRestoreAccessSummary,
+  ShareRestorePendingLogin,
   summarizeShareWorkbenchAccess
 } from "./Authentication/CatalogAccessControl";
 import SelectableDimensionWorkflow from "./Workflows/SelectableDimensionWorkflow";
@@ -906,6 +909,12 @@ export default class Terria {
   /** Incremented when a share restore skips restricted layers; drives MessageModal in StandardUserInterface. */
   @observable shareRestoreAccessPromptShown: number = 0;
 
+  /** Protected share layers waiting for in-app login before they are added to the workbench. */
+  @observable shareRestorePendingLogin: ShareRestorePendingLogin | undefined;
+
+  /** Incremented when share restore should open the login panel instead of the skip-summary modal. */
+  @observable shareRestoreLoginPromptShown: number = 0;
+
   /** When set, the next `loadInitSources` call re-applies init data (e.g. after opening a share link again). */
   @observable private _forceInitSourcesReload = false;
 
@@ -1026,9 +1035,62 @@ export default class Terria {
       }),
       () => {
         this.workbench.removeInaccessibleItems();
+        if (!this.isAuthenticated) {
+          this.shareRestorePendingLogin = undefined;
+        }
       },
       { scheduler: (run) => run() }
     );
+  }
+
+  /**
+   * Adds share layers that were held back for login, then shows a summary modal if
+   * some layers remain inaccessible.
+   */
+  async resumeShareRestoreAfterLogin(): Promise<void> {
+    const pending = this.shareRestorePendingLogin;
+    if (!pending) {
+      return;
+    }
+
+    const stillSkipped: ShareRestoreAccessSummary["skipped"] = [];
+
+    for (const itemUniqueId of pending.itemUniqueIds) {
+      const model = this.getModelByIdOrShareKey(BaseModel, itemUniqueId);
+      if (!model) {
+        continue;
+      }
+      if (canAccessCatalogMember(model)) {
+        await this.workbench.add(model, { suppressAccessDeniedModal: true });
+      } else {
+        stillSkipped.push({ item: model, reason: "accessDenied" });
+      }
+    }
+
+    runInAction(() => {
+      this.shareRestorePendingLogin = undefined;
+      if (stillSkipped.length > 0) {
+        this.shareRestoreAccessSummary = {
+          loaded: [],
+          skipped: stillSkipped
+        };
+        this.shareRestoreAccessPromptShown++;
+      } else {
+        this.shareRestoreAccessSummary = undefined;
+      }
+    });
+  }
+
+  /** User dismissed login without signing in; show the deferred share skip summary. */
+  @action
+  dismissShareRestorePendingLogin() {
+    if (!this.shareRestorePendingLogin) {
+      return;
+    }
+    this.shareRestorePendingLogin = undefined;
+    if (this.shareRestoreAccessSummary?.skipped.length) {
+      this.shareRestoreAccessPromptShown++;
+    }
   }
 
   /** Raise error to user.
@@ -2232,12 +2294,35 @@ export default class Terria {
 
     if (fromShareRestore && shareAccessSummary) {
       const summary = shareAccessSummary;
+      const { authRequired, accessDenied } =
+        partitionShareRestoreSkips(summary);
+      const useLoginFirst =
+        !this.isAuthenticated &&
+        authRequired.length > 0 &&
+        accessDenied.length === 0 &&
+        this.configParameters.userProfileLoginServiceType ===
+          LoginProfileServiceType.Geoserver;
+
       runInAction(() => {
-        if (summary.skipped.length > 0) {
-          this.shareRestoreAccessSummary = summary;
-          this.shareRestoreAccessPromptShown++;
-        } else {
+        if (summary.skipped.length === 0) {
           this.shareRestoreAccessSummary = undefined;
+          this.shareRestorePendingLogin = undefined;
+          return;
+        }
+
+        this.shareRestoreAccessSummary = summary;
+
+        if (useLoginFirst) {
+          this.shareRestorePendingLogin = {
+            itemUniqueIds: filterOutUndefined(
+              authRequired.map((s) => s.item.uniqueId)
+            ),
+            displayNames: authRequired.map((s) => getName(s.item))
+          };
+          this.shareRestoreLoginPromptShown++;
+        } else {
+          this.shareRestorePendingLogin = undefined;
+          this.shareRestoreAccessPromptShown++;
         }
       });
     }
