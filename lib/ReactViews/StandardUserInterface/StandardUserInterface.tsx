@@ -1,6 +1,6 @@
 import classNames from "classnames";
 import "inobounce";
-import { action } from "mobx";
+import { action, runInAction } from "mobx";
 import { observer } from "mobx-react";
 import React, { ReactNode, useEffect } from "react";
 import { useTranslation } from "react-i18next";
@@ -50,6 +50,8 @@ import QueryWindow from "../QueryWindow/QueryWindow";
 import { MessageModal } from "../MessageModal/MessageModal";
 import ViewshedPanel from "../Viewshed/ViewshedPanel";
 import LoginPanel from "../Login/LoginPanel";
+import { showShareRestoreAccessSummaryMessage } from "../../Models/Authentication/CatalogAccessControl";
+import { LoginProfileServiceType } from "../../Models/Terria";
 
 export const animationDuration = 250;
 
@@ -101,6 +103,37 @@ const StandardUserInterfaceBase: React.FC<StandardUserInterfaceProps> =
 
     /* eslint-disable-next-line react-hooks/exhaustive-deps */
     useEffect(resizeListener, [props.minimumLargeScreenWidth]);
+
+    useEffect(() => {
+      if (
+        props.terria.shareRestorePendingLogin &&
+        !props.terria.isAuthenticated &&
+        props.terria.configParameters.userProfileLoginServiceType ===
+          LoginProfileServiceType.Geoserver
+      ) {
+        const pending = props.terria.shareRestorePendingLogin;
+        runInAction(() => {
+          props.viewState.shareRestoreLoginContext = {
+            count: pending.itemUniqueIds.length,
+            names: pending.displayNames?.join(", ") ?? ""
+          };
+          props.viewState.isLoginPanelVisible = true;
+        });
+      }
+      /* eslint-disable-next-line react-hooks/exhaustive-deps */
+    }, [props.terria.shareRestoreLoginPromptShown]);
+
+    useEffect(() => {
+      const summary = props.terria.shareRestoreAccessSummary;
+      if (
+        summary &&
+        summary.skipped.length > 0 &&
+        !props.terria.shareRestorePendingLogin
+      ) {
+        showShareRestoreAccessSummaryMessage(summary);
+      }
+      /* eslint-disable-next-line react-hooks/exhaustive-deps */
+    }, [props.terria.shareRestoreAccessPromptShown]);
 
     useEffect(() => {
       if (

@@ -14,9 +14,13 @@ import hasTraits from "./Definition/hasTraits";
 import { BaseModel } from "./Definition/Model";
 import {
   canAccessCatalogMember,
-  ensureCatalogMemberAccess,
-  isCatalogMemberVisible
+  isCatalogMemberVisible,
+  showCatalogAccessDeniedMessage
 } from "./Authentication/CatalogAccessControl";
+
+export interface WorkbenchAddOptions {
+  suppressAccessDeniedModal?: boolean;
+}
 
 const keepOnTop = (model: BaseModel) =>
   hasTraits(model, LayerOrderingTraits, "keepOnTop") && model.keepOnTop;
@@ -207,9 +211,14 @@ export default class Workbench {
    *
    * @param item The item to add to or remove from the workbench.
    */
-  public async add(item: BaseModel | BaseModel[]): Promise<Result<unknown>> {
+  public async add(
+    item: BaseModel | BaseModel[],
+    options?: WorkbenchAddOptions
+  ): Promise<Result<unknown>> {
     if (Array.isArray(item)) {
-      const results = await Promise.all(item.reverse().map((i) => this.add(i)));
+      const results = await Promise.all(
+        item.reverse().map((i) => this.add(i, options))
+      );
       return Result.combine(results, {
         title: i18next.t("workbench.addItemErrorTitle"),
         message: i18next.t("workbench.addItemErrorMessage"),
@@ -220,7 +229,12 @@ export default class Workbench {
     // Check before inserting the item or loading a reference/map item. The
     // denial message is intentionally not returned as an error, because it is
     // an expected authentication prompt rather than a failed catalogue load.
-    if (!ensureCatalogMemberAccess(item)) return Result.none();
+    if (!canAccessCatalogMember(item)) {
+      if (!options?.suppressAccessDeniedModal) {
+        showCatalogAccessDeniedMessage(item);
+      }
+      return Result.none();
+    }
 
     this.insertItem(item);
 
@@ -230,7 +244,7 @@ export default class Workbench {
       error = (await item.loadReference()).error;
       if (item.target) {
         this.remove(item);
-        return this.add(item.target);
+        return this.add(item.target, options);
       }
     }
 

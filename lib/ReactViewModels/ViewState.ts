@@ -285,6 +285,12 @@ export default class ViewState {
 
   @observable isLoginPanelVisible: boolean = false;
 
+  /** Context banner when login is opened from a share link with protected layers. */
+  @observable shareRestoreLoginContext?: {
+    count: number;
+    names: string;
+  };
+
   @observable showTour: boolean = false;
   @observable appRefs: Map<string, Ref<HTMLElement>> = new Map();
   @observable currentTourIndex: number = -1;

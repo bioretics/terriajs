@@ -128,6 +128,13 @@ import { StoryVideoSettings } from "./StoryVideoSettings";
 import TimelineStack from "./TimelineStack";
 import { isViewerMode, setViewerMode, MapViewersKey } from "./ViewerMode";
 import Workbench from "./Workbench";
+import {
+  canAccessCatalogMember,
+  partitionShareRestoreSkips,
+  ShareRestoreAccessSummary,
+  ShareRestorePendingLogin,
+  summarizeShareWorkbenchAccess
+} from "./Authentication/CatalogAccessControl";
 import SelectableDimensionWorkflow from "./Workflows/SelectableDimensionWorkflow";
 import Cartographic from "terriajs-cesium/Source/Core/Cartographic";
 import MeasurableGeometryManager, {
@@ -896,6 +903,21 @@ export default class Terria {
   @observable stories: StoryData[] = [];
   @observable storyPromptShown: number = 0; // Story Prompt modal will be rendered when this property changes. See StandardUserInterface, section regarding sui.notifications. Ideally move this to ViewState.
 
+  /** Last share-restore summary when access-controlled layers were skipped; cleared when all layers load. */
+  @observable shareRestoreAccessSummary: ShareRestoreAccessSummary | undefined;
+
+  /** Incremented when a share restore skips restricted layers; drives MessageModal in StandardUserInterface. */
+  @observable shareRestoreAccessPromptShown: number = 0;
+
+  /** Protected share layers waiting for in-app login before they are added to the workbench. */
+  @observable shareRestorePendingLogin: ShareRestorePendingLogin | undefined;
+
+  /** Incremented when share restore should open the login panel instead of the skip-summary modal. */
+  @observable shareRestoreLoginPromptShown: number = 0;
+
+  /** When set, the next `loadInitSources` call re-applies init data (e.g. after opening a share link again). */
+  @observable private _forceInitSourcesReload = false;
+
   /* Custom Info Tool */
   @observable isPickInfoEnabled: boolean = false;
 
@@ -1013,9 +1035,62 @@ export default class Terria {
       }),
       () => {
         this.workbench.removeInaccessibleItems();
+        if (!this.isAuthenticated) {
+          this.shareRestorePendingLogin = undefined;
+        }
       },
       { scheduler: (run) => run() }
     );
+  }
+
+  /**
+   * Adds share layers that were held back for login, then shows a summary modal if
+   * some layers remain inaccessible.
+   */
+  async resumeShareRestoreAfterLogin(): Promise<void> {
+    const pending = this.shareRestorePendingLogin;
+    if (!pending) {
+      return;
+    }
+
+    const stillSkipped: ShareRestoreAccessSummary["skipped"] = [];
+
+    for (const itemUniqueId of pending.itemUniqueIds) {
+      const model = this.getModelByIdOrShareKey(BaseModel, itemUniqueId);
+      if (!model) {
+        continue;
+      }
+      if (canAccessCatalogMember(model)) {
+        await this.workbench.add(model, { suppressAccessDeniedModal: true });
+      } else {
+        stillSkipped.push({ item: model, reason: "accessDenied" });
+      }
+    }
+
+    runInAction(() => {
+      this.shareRestorePendingLogin = undefined;
+      if (stillSkipped.length > 0) {
+        this.shareRestoreAccessSummary = {
+          loaded: [],
+          skipped: stillSkipped
+        };
+        this.shareRestoreAccessPromptShown++;
+      } else {
+        this.shareRestoreAccessSummary = undefined;
+      }
+    });
+  }
+
+  /** User dismissed login without signing in; show the deferred share skip summary. */
+  @action
+  dismissShareRestorePendingLogin() {
+    if (!this.shareRestorePendingLogin) {
+      return;
+    }
+    this.shareRestorePendingLogin = undefined;
+    if (this.shareRestoreAccessSummary?.skipped.length) {
+      this.shareRestoreAccessPromptShown++;
+    }
   }
 
   /** Raise error to user.
@@ -1498,11 +1573,20 @@ export default class Terria {
     return this._initSourceLoader.isLoading;
   }
 
+  @action
+  requestInitSourcesReload() {
+    this._forceInitSourcesReload = true;
+  }
+
   /**
    * Asynchronously loads init sources
    */
-  loadInitSources() {
-    return this._initSourceLoader.load();
+  loadInitSources(forceReload: boolean = false) {
+    if (this._forceInitSourcesReload) {
+      forceReload = true;
+      this._forceInitSourcesReload = false;
+    }
+    return this._initSourceLoader.load(forceReload);
   }
 
   dispose() {
@@ -1661,6 +1745,7 @@ export default class Terria {
           return {
             name: initSource.name,
             errorSeverity: initSource.errorSeverity,
+            fromShareRestore: initSource.fromShareRestore,
             data: await loadInitSource(initSource)
           } as InitSourceFromData;
         } catch (e) {
@@ -1683,7 +1768,8 @@ export default class Terria {
       if (!isDefined(initSource?.data)) continue;
       try {
         await this.applyInitData({
-          initData: initSource!.data
+          initData: initSource!.data,
+          fromShareRestore: initSource!.fromShareRestore
         });
       } catch (e) {
         errors.push(
@@ -1943,13 +2029,15 @@ export default class Terria {
   async applyInitData({
     initData,
     replaceStratum = false,
-    canUnsetFeaturePickingState = false
+    canUnsetFeaturePickingState = false,
+    fromShareRestore = false
   }: {
     initData: InitSourceData;
     replaceStratum?: boolean;
     // When feature picking state is missing from the initData, unset the state only if this flag is true
     // This is for eg, set to true when switching through story slides.
     canUnsetFeaturePickingState?: boolean;
+    fromShareRestore?: boolean;
   }): Promise<void> {
     const errors: TerriaError[] = [];
 
@@ -2175,9 +2263,17 @@ export default class Terria {
 
     const newItems: BaseModel[] = [];
 
+    let shareAccessSummary: ShareRestoreAccessSummary | undefined;
+    const modelsToLoad = fromShareRestore
+      ? (() => {
+          shareAccessSummary = summarizeShareWorkbenchAccess(newItemsRaw);
+          return shareAccessSummary.loaded.slice();
+        })()
+      : newItemsRaw;
+
     // Maintain the model order in the workbench.
     for (;;) {
-      const model = newItemsRaw.shift();
+      const model = modelsToLoad.shift();
       if (model) {
         await this.pushAndLoadMapItems(model, newItems, errors);
       } else {
@@ -2195,6 +2291,41 @@ export default class Terria {
     });
 
     runInAction(() => (this.workbench.items = newItems));
+
+    if (fromShareRestore && shareAccessSummary) {
+      const summary = shareAccessSummary;
+      const { authRequired, accessDenied } =
+        partitionShareRestoreSkips(summary);
+      const useLoginFirst =
+        !this.isAuthenticated &&
+        authRequired.length > 0 &&
+        accessDenied.length === 0 &&
+        this.configParameters.userProfileLoginServiceType ===
+          LoginProfileServiceType.Geoserver;
+
+      runInAction(() => {
+        if (summary.skipped.length === 0) {
+          this.shareRestoreAccessSummary = undefined;
+          this.shareRestorePendingLogin = undefined;
+          return;
+        }
+
+        this.shareRestoreAccessSummary = summary;
+
+        if (useLoginFirst) {
+          this.shareRestorePendingLogin = {
+            itemUniqueIds: filterOutUndefined(
+              authRequired.map((s) => s.item.uniqueId)
+            ),
+            displayNames: authRequired.map((s) => getName(s.item))
+          };
+          this.shareRestoreLoginPromptShown++;
+        } else {
+          this.shareRestorePendingLogin = undefined;
+          this.shareRestoreAccessPromptShown++;
+        }
+      });
+    }
 
     // For ids that don't correspond to models resolve an id by share keys
     const timelineWithShareKeysResolved = new Set(
@@ -2670,16 +2801,19 @@ async function interpretStartData(
                   {
                     name,
                     initUrl: initSource,
-                    errorSeverity
+                    errorSeverity,
+                    fromShareRestore: true
                   }
                 : // InitSourceFromData if Json Object
                   {
                     name,
                     data: initSource,
-                    errorSeverity
+                    errorSeverity,
+                    fromShareRestore: true
                   }
             )
           );
+          terria.requestInitSourcesReload();
         });
 
         // If initSources contain story - we disable the welcome message so there aren't too many modals/popups
