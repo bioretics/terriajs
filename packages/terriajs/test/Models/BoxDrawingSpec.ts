@@ -76,24 +76,10 @@ describe("BoxDrawing", function () {
       expect(boxDrawing.enableScaling).toBeFalse();
     });
 
-    it("creates a reposition box with per-tool 2D interaction constraints", function () {
+    it("keeps all translation and rotation axes available for 3D repositioning", function () {
       const boxDrawing = createRepositionableBoxDrawing(
         cesium,
-        Matrix4.IDENTITY,
-        true
-      );
-
-      expect(boxDrawing.disableVerticalMovement).toBeTrue();
-      expect(boxDrawing.allowedTranslationAxes).toEqual(["x", "y"]);
-      expect(boxDrawing.allowedRotationAxes).toEqual(["map-normal"]);
-      expect(boxDrawing.enableScaling).toBeFalse();
-    });
-
-    it("keeps all translation and rotation axes available in 3D", function () {
-      const boxDrawing = createRepositionableBoxDrawing(
-        cesium,
-        Matrix4.IDENTITY,
-        false
+        Matrix4.IDENTITY
       );
 
       expect(boxDrawing.disableVerticalMovement).toBeFalse();
@@ -110,8 +96,7 @@ describe("BoxDrawing", function () {
       const clipBoxDrawing = BoxDrawing.fromTransform(cesium, Matrix4.IDENTITY);
       const repositionBoxDrawing = createRepositionableBoxDrawing(
         cesium,
-        Matrix4.IDENTITY,
-        false
+        Matrix4.IDENTITY
       );
       const clipSide =
         clipBoxDrawing.dataSource.entities.values.find(isSideEntity);

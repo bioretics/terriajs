@@ -13,7 +13,6 @@ import createRepositionableBoxDrawing from "./createRepositionableBoxDrawing";
 import Cesium from "./Cesium";
 import CommonStrata from "./Definition/CommonStrata";
 import updateModelFromJson from "./Definition/updateModelFromJson";
-import ViewerMode from "./ViewerMode";
 import RepositionableLayer, {
   RepositionableLayerAdapter,
   getDefaultTrait
@@ -150,8 +149,7 @@ export function previewWholeTransformation(
   item: RepositionableItem,
   modelMatrix: Matrix4,
   initialAggregateCenter: Cartesian3,
-  initialItemMatrix: Matrix4,
-  is2D: boolean
+  initialItemMatrix: Matrix4
 ) {
   const aggregatePosition = Matrix4.getTranslation(
     modelMatrix,
@@ -167,41 +165,25 @@ export function previewWholeTransformation(
     new Quaternion()
   );
 
-  const is2DRotationChanged =
-    is2D &&
-    !Quaternion.equalsEpsilon(
-      aggregateWorldRotation,
-      Quaternion.IDENTITY,
-      0.000001
-    );
-  let transformedItemMatrix: Matrix4;
-  if (!is2D || is2DRotationChanged) {
-    const centerOrigin = Matrix4.fromTranslation(
-      Cartesian3.negate(initialAggregateCenter, new Cartesian3())
-    );
-    const centerRotation = Matrix4.fromTranslationQuaternionRotationScale(
-      initialAggregateCenter,
-      aggregateWorldRotation,
-      new Cartesian3(1, 1, 1)
-    );
-    const moveTranslation = Matrix4.fromTranslation(aggregateMove);
-    const pivoted = Matrix4.multiply(
-      centerRotation,
-      Matrix4.multiply(centerOrigin, initialItemMatrix, new Matrix4()),
-      new Matrix4()
-    );
-    transformedItemMatrix = Matrix4.multiply(
-      moveTranslation,
-      pivoted,
-      new Matrix4()
-    );
-  } else {
-    transformedItemMatrix = Matrix4.multiply(
-      Matrix4.fromTranslation(aggregateMove),
-      initialItemMatrix,
-      new Matrix4()
-    );
-  }
+  const centerOrigin = Matrix4.fromTranslation(
+    Cartesian3.negate(initialAggregateCenter, new Cartesian3())
+  );
+  const centerRotation = Matrix4.fromTranslationQuaternionRotationScale(
+    initialAggregateCenter,
+    aggregateWorldRotation,
+    new Cartesian3(1, 1, 1)
+  );
+  const moveTranslation = Matrix4.fromTranslation(aggregateMove);
+  const pivoted = Matrix4.multiply(
+    centerRotation,
+    Matrix4.multiply(centerOrigin, initialItemMatrix, new Matrix4()),
+    new Matrix4()
+  );
+  const transformedItemMatrix = Matrix4.multiply(
+    moveTranslation,
+    pivoted,
+    new Matrix4()
+  );
 
   const transformedPosition = Matrix4.getTranslation(
     transformedItemMatrix,
@@ -213,35 +195,20 @@ export function previewWholeTransformation(
     transformedPosition
   );
 
-  if (is2D) {
-    if (is2DRotationChanged) {
-      const hpr = Transforms.fixedFrameToHeadingPitchRoll(
-        transformedItemMatrix
-      );
-      HeadingPitchRollTraits.setFromHeadingPitchRoll(
-        item.rotation,
-        CommonStrata.user,
-        new HeadingPitchRoll(hpr.heading, 0, 0)
-      );
-    }
-  } else {
-    const hpr = Transforms.fixedFrameToHeadingPitchRoll(transformedItemMatrix);
-    HeadingPitchRollTraits.setFromHeadingPitchRoll(
-      item.rotation,
-      CommonStrata.user,
-      hpr
-    );
-  }
+  const hpr = Transforms.fixedFrameToHeadingPitchRoll(transformedItemMatrix);
+  HeadingPitchRollTraits.setFromHeadingPitchRoll(
+    item.rotation,
+    CommonStrata.user,
+    hpr
+  );
 }
 
 function previewModelMatrix(
   item: RepositionableItem,
   modelMatrix: Matrix4,
   initialEditorCenter: Cartesian3,
-  initialItemPosition: Cartesian3,
   initialItemMatrix: Matrix4,
-  initialWorldRotation: Quaternion,
-  is2D: boolean
+  initialWorldRotation: Quaternion
 ) {
   const editorPosition = Matrix4.getTranslation(modelMatrix, new Cartesian3());
   const editorMove = Cartesian3.subtract(
@@ -254,50 +221,34 @@ function previewModelMatrix(
     new Quaternion()
   );
 
-  let transformedItemMatrix: Matrix4;
-  if (!is2D) {
-    const inverseInitialRotation = Quaternion.inverse(
-      initialWorldRotation,
-      new Quaternion()
-    );
-    const relativeRotation = Quaternion.multiply(
-      worldRotation,
-      inverseInitialRotation,
-      new Quaternion()
-    );
-    const centerOrigin = Matrix4.fromTranslation(
-      Cartesian3.negate(initialEditorCenter, new Cartesian3())
-    );
-    const centerRotation = Matrix4.fromTranslationQuaternionRotationScale(
-      initialEditorCenter,
-      relativeRotation,
-      new Cartesian3(1, 1, 1)
-    );
-    const moveTranslation = Matrix4.fromTranslation(editorMove);
-    const pivoted = Matrix4.multiply(
-      centerRotation,
-      Matrix4.multiply(centerOrigin, initialItemMatrix, new Matrix4()),
-      new Matrix4()
-    );
-    transformedItemMatrix = Matrix4.multiply(
-      moveTranslation,
-      pivoted,
-      new Matrix4()
-    );
-  } else {
-    const position = Cartesian3.add(
-      initialItemPosition,
-      editorMove,
-      new Cartesian3()
-    );
-    transformedItemMatrix = Matrix4.multiply(
-      Matrix4.fromTranslation(
-        Cartesian3.subtract(position, initialItemPosition, new Cartesian3())
-      ),
-      initialItemMatrix,
-      new Matrix4()
-    );
-  }
+  const inverseInitialRotation = Quaternion.inverse(
+    initialWorldRotation,
+    new Quaternion()
+  );
+  const relativeRotation = Quaternion.multiply(
+    worldRotation,
+    inverseInitialRotation,
+    new Quaternion()
+  );
+  const centerOrigin = Matrix4.fromTranslation(
+    Cartesian3.negate(initialEditorCenter, new Cartesian3())
+  );
+  const centerRotation = Matrix4.fromTranslationQuaternionRotationScale(
+    initialEditorCenter,
+    relativeRotation,
+    new Cartesian3(1, 1, 1)
+  );
+  const moveTranslation = Matrix4.fromTranslation(editorMove);
+  const pivoted = Matrix4.multiply(
+    centerRotation,
+    Matrix4.multiply(centerOrigin, initialItemMatrix, new Matrix4()),
+    new Matrix4()
+  );
+  const transformedItemMatrix = Matrix4.multiply(
+    moveTranslation,
+    pivoted,
+    new Matrix4()
+  );
 
   const transformedPosition = Matrix4.getTranslation(
     transformedItemMatrix,
@@ -312,22 +263,12 @@ function previewModelMatrix(
   if (
     !Quaternion.equalsEpsilon(worldRotation, initialWorldRotation, 0.000001)
   ) {
-    const hpr = Transforms.fixedFrameToHeadingPitchRoll(
-      is2D ? modelMatrix : transformedItemMatrix
+    const hpr = Transforms.fixedFrameToHeadingPitchRoll(transformedItemMatrix);
+    HeadingPitchRollTraits.setFromHeadingPitchRoll(
+      item.rotation,
+      CommonStrata.user,
+      hpr
     );
-    if (is2D) {
-      HeadingPitchRollTraits.setFromHeadingPitchRoll(
-        item.rotation,
-        CommonStrata.user,
-        new HeadingPitchRoll(hpr.heading, 0, 0)
-      );
-    } else {
-      HeadingPitchRollTraits.setFromHeadingPitchRoll(
-        item.rotation,
-        CommonStrata.user,
-        hpr
-      );
-    }
   }
 }
 
@@ -340,16 +281,9 @@ export default class Repositionable3DTiles extends RepositionableLayer<
     cesium: Cesium,
     tileset: Cesium3DTileset
   ) {
-    const is2D =
-      cesium.terria.mainViewer.viewerMode === ViewerMode.Cesium2D ||
-      item.repositionMode === "2d";
     const center = tileset.boundingSphere.center;
     const radius = tileset.boundingSphere.radius;
     const initialEditorCenter = Cartesian3.clone(center);
-    const initialItemPosition = Matrix4.getTranslation(
-      item.modelMatrix,
-      new Cartesian3()
-    );
     const initialItemMatrix = Matrix4.clone(item.modelMatrix);
     const savedHpr = HeadingPitchRoll.fromDegrees(
       item.rotation.heading ?? 0,
@@ -367,11 +301,7 @@ export default class Repositionable3DTiles extends RepositionableLayer<
       new Cartesian3(radius, radius, radius)
     );
 
-    const boxDrawing = createRepositionableBoxDrawing(
-      cesium,
-      editorTransform,
-      is2D
-    );
+    const boxDrawing = createRepositionableBoxDrawing(cesium, editorTransform);
     const adapter: RepositionableLayerAdapter<
       TransformationSnapshot,
       RepositionableItem
@@ -395,10 +325,8 @@ export default class Repositionable3DTiles extends RepositionableLayer<
           item,
           modelMatrix,
           initialEditorCenter,
-          initialItemPosition,
           initialItemMatrix,
-          initialWorldRotation,
-          is2D
+          initialWorldRotation
         );
       },
       restore: (snapshot) => {

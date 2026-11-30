@@ -27,7 +27,6 @@ type RepositionableBoxDrawingFactoryOptions = Pick<
 export default function createRepositionableBoxDrawing(
   cesium: Cesium,
   editorTransform: Matrix4,
-  is2D: boolean,
   options: RepositionableBoxDrawingFactoryOptions = {}
 ): RepositionableBoxDrawing {
   const boxDrawing = RepositionableBoxDrawing.fromTransform(
@@ -35,9 +34,9 @@ export default function createRepositionableBoxDrawing(
     editorTransform,
     {
       ...options,
-      disableVerticalMovement: is2D,
-      allowedTranslationAxes: is2D ? ["x", "y"] : ["x", "y", "z"],
-      allowedRotationAxes: is2D ? ["map-normal"] : ["heading", "pitch", "roll"],
+      disableVerticalMovement: false,
+      allowedTranslationAxes: ["x", "y", "z"],
+      allowedRotationAxes: ["heading", "pitch", "roll"],
       drawNonUniformScaleGrips: false
     }
   );

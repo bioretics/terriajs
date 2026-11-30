@@ -13,7 +13,6 @@ import createRepositionableBoxDrawing from "./createRepositionableBoxDrawing";
 import Cesium from "./Cesium";
 import CommonStrata from "./Definition/CommonStrata";
 import updateModelFromJson from "./Definition/updateModelFromJson";
-import ViewerMode from "./ViewerMode";
 import RepositionableLayer, {
   RepositionableLayerAdapter,
   getDefaultTrait
@@ -39,9 +38,6 @@ export default class RepositionableI3S extends RepositionableLayer<
     tilesets: Cesium3DTileset[],
     center: Cartesian3
   ) {
-    const is2D =
-      cesium.terria.mainViewer.viewerMode === ViewerMode.Cesium2D ||
-      item.repositionMode === "2d";
     const initialEditorCenter = Cartesian3.clone(center);
     const initialItemPosition = Cartesian3.clone(center);
     const initialMatrices = tilesets.map((tileset) =>
@@ -63,11 +59,7 @@ export default class RepositionableI3S extends RepositionableLayer<
       initialWorldRotation,
       new Cartesian3(radius, radius, radius)
     );
-    const boxDrawing = createRepositionableBoxDrawing(
-      cesium,
-      editorTransform,
-      is2D
-    );
+    const boxDrawing = createRepositionableBoxDrawing(cesium, editorTransform);
 
     const preview = (modelMatrix: Matrix4) => {
       const editorPosition = Matrix4.getTranslation(
@@ -133,19 +125,11 @@ export default class RepositionableI3S extends RepositionableLayer<
       });
 
       const hpr = Transforms.fixedFrameToHeadingPitchRoll(modelMatrix);
-      if (is2D) {
-        HeadingPitchRollTraits.setFromHeadingPitchRoll(
-          item.rotation,
-          CommonStrata.user,
-          new HeadingPitchRoll(hpr.heading, 0, 0)
-        );
-      } else {
-        HeadingPitchRollTraits.setFromHeadingPitchRoll(
-          item.rotation,
-          CommonStrata.user,
-          hpr
-        );
-      }
+      HeadingPitchRollTraits.setFromHeadingPitchRoll(
+        item.rotation,
+        CommonStrata.user,
+        hpr
+      );
     };
 
     const adapter: RepositionableLayerAdapter<

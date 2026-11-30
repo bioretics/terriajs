@@ -16,7 +16,6 @@ import GltfCatalogItem from "../../lib/Models/Catalog/Gltf/GltfCatalogItem";
 import CommonStrata from "../../lib/Models/Definition/CommonStrata";
 import I3SCatalogItem from "../../lib/Models/Catalog/CatalogItems/I3SCatalogItem";
 import CompositeCatalogItem from "../../lib/Models/Catalog/CatalogItems/CompositeCatalogItem";
-import IonImageryCatalogItem from "../../lib/Models/Catalog/CatalogItems/IonImageryCatalogItem";
 import {
   createCompositeTransform,
   getCompositeTransformation
@@ -48,13 +47,6 @@ describe("RepositionableLayer", function () {
   it("marks composite catalog items as repositionable", function () {
     const terria = new Terria();
     const item = new CompositeCatalogItem("test", terria);
-
-    expect(RepositionableMixin.isMixedInto(item)).toBeTrue();
-  });
-
-  it("marks Ion imagery catalog items as repositionable", function () {
-    const terria = new Terria();
-    const item = new IonImageryCatalogItem("test", terria);
 
     expect(RepositionableMixin.isMixedInto(item)).toBeTrue();
   });
@@ -93,10 +85,8 @@ describe("RepositionableLayer", function () {
 
     expect(item.isRepositionable).toBeFalse();
     item.setTrait(CommonStrata.definition, "isRepositionable", true);
-    item.setTrait(CommonStrata.definition, "repositionMode", "2d");
 
     expect(item.isRepositionable).toBeTrue();
-    expect(item.repositionMode).toBe("2d");
   });
 
   function createHarness() {

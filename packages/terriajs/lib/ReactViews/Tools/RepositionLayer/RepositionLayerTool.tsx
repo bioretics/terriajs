@@ -15,14 +15,11 @@ import RepositionableI3S from "../../../Models/RepositionableI3S";
 import RepositionableComposite, {
   RepositionableCompositeSnapshot
 } from "../../../Models/RepositionableComposite";
-import RepositionableImagery from "../../../Models/RepositionableImagery";
 import I3SCatalogItem from "../../../Models/Catalog/CatalogItems/I3SCatalogItem";
 import CompositeCatalogItem from "../../../Models/Catalog/CatalogItems/CompositeCatalogItem";
-import IonImageryCatalogItem from "../../../Models/Catalog/CatalogItems/IonImageryCatalogItem";
 import Cesium from "../../../Models/Cesium";
 import { BaseModel } from "../../../Models/Definition/Model";
 import ViewState from "../../../ReactViewModels/ViewState";
-import ViewerMode from "../../../Models/ViewerMode";
 import { StyledButton } from "../../../Styled/Button";
 import Text from "../../../Styled/Text";
 import Checkbox from "../../../Styled/Checkbox";
@@ -107,12 +104,6 @@ interface RepositionController {
 
 const RepositionLayerTool: FC<Props> = observer(
   ({ viewState, item, cesium }) => {
-    const repositionableItem = item as BaseModel & {
-      repositionMode?: "2d" | "3d";
-    };
-    const is2D =
-      viewState.terria.mainViewer.viewerMode === ViewerMode.Cesium2D ||
-      repositionableItem.repositionMode === "2d";
     const [compositeMode, setCompositeMode] = useState<"whole" | "pieces">(
       "whole"
     );
@@ -267,14 +258,8 @@ const RepositionLayerTool: FC<Props> = observer(
         ) &&
         sameCoordinateValue(values.height, currentTransformation.height) &&
         sameCoordinateValue(values.heading, currentTransformation.heading) &&
-        sameCoordinateValue(
-          is2D && !isWholeComposite ? 0 : values.pitch,
-          currentTransformation.pitch
-        ) &&
-        sameCoordinateValue(
-          is2D && !isWholeComposite ? 0 : values.roll,
-          currentTransformation.roll
-        ) &&
+        sameCoordinateValue(values.pitch, currentTransformation.pitch) &&
+        sameCoordinateValue(values.roll, currentTransformation.roll) &&
         (values.scale === undefined ||
           sameCoordinateValue(values.scale, currentTransformation.scale))
       ) {
@@ -309,7 +294,7 @@ const RepositionLayerTool: FC<Props> = observer(
             {
               latitude: values.latitude,
               longitude: values.longitude,
-              height: is2D ? activeEditableItem.origin.height : values.height
+              height: values.height
             }
           );
           if (originResult.error) throw originResult.error;
@@ -318,8 +303,8 @@ const RepositionLayerTool: FC<Props> = observer(
             CommonStrata.user,
             {
               heading: values.heading,
-              pitch: is2D ? 0 : values.pitch,
-              roll: is2D ? 0 : values.roll
+              pitch: values.pitch,
+              roll: values.roll
             }
           );
           if (rotationResult.error) throw rotationResult.error;
@@ -447,8 +432,6 @@ const RepositionLayerTool: FC<Props> = observer(
           compositeSessionRef.current.snapshots =
             controller.getInitialSnapshots();
         }
-      } else if (item instanceof IonImageryCatalogItem) {
-        controller = RepositionableImagery.create(item, cesium);
       }
 
       controllerRef.current = controller;
@@ -529,9 +512,7 @@ const RepositionLayerTool: FC<Props> = observer(
           Reposition layer
         </Text>
         <Text small textLight>
-          {is2D
-            ? "Move on the map and rotate around the map normal. Press Escape to cancel."
-            : "Drag the box to move or rotate the layer. Press Escape to cancel."}
+          Drag the box to move or rotate the layer. Press Escape to cancel.
         </Text>
         {item instanceof CompositeCatalogItem &&
           item.memberModels.filter(Cesium3dTilesMixin.isMixedInto).length >
@@ -619,7 +600,6 @@ const RepositionLayerTool: FC<Props> = observer(
                   id="reposition-height"
                   type="number"
                   step="any"
-                  disabled={is2D}
                   value={coordinateDraft.height}
                   onChange={(event) => {
                     setCoordinateDraft({
@@ -670,44 +650,38 @@ const RepositionLayerTool: FC<Props> = observer(
                   }}
                 />
               </Field>
-              {!is2D && (
-                <>
-                  <Field>
-                    <FieldLabel htmlFor="reposition-pitch">
-                      Pitch (°)
-                    </FieldLabel>
-                    <StyledInput
-                      id="reposition-pitch"
-                      type="number"
-                      step="any"
-                      value={coordinateDraft.pitch}
-                      onChange={(event) => {
-                        setCoordinateDraft({
-                          ...coordinateDraft,
-                          pitch: event.target.value
-                        });
-                        setCoordinateStatus("idle");
-                      }}
-                    />
-                  </Field>
-                  <Field>
-                    <FieldLabel htmlFor="reposition-roll">Roll (°)</FieldLabel>
-                    <StyledInput
-                      id="reposition-roll"
-                      type="number"
-                      step="any"
-                      value={coordinateDraft.roll}
-                      onChange={(event) => {
-                        setCoordinateDraft({
-                          ...coordinateDraft,
-                          roll: event.target.value
-                        });
-                        setCoordinateStatus("idle");
-                      }}
-                    />
-                  </Field>
-                </>
-              )}
+              <Field>
+                <FieldLabel htmlFor="reposition-pitch">Pitch (°)</FieldLabel>
+                <StyledInput
+                  id="reposition-pitch"
+                  type="number"
+                  step="any"
+                  value={coordinateDraft.pitch}
+                  onChange={(event) => {
+                    setCoordinateDraft({
+                      ...coordinateDraft,
+                      pitch: event.target.value
+                    });
+                    setCoordinateStatus("idle");
+                  }}
+                />
+              </Field>
+              <Field>
+                <FieldLabel htmlFor="reposition-roll">Roll (°)</FieldLabel>
+                <StyledInput
+                  id="reposition-roll"
+                  type="number"
+                  step="any"
+                  value={coordinateDraft.roll}
+                  onChange={(event) => {
+                    setCoordinateDraft({
+                      ...coordinateDraft,
+                      roll: event.target.value
+                    });
+                    setCoordinateStatus("idle");
+                  }}
+                />
+              </Field>
             </FieldGrid>
             <ApplyButton primary onClick={applyCoordinates}>
               Apply values
@@ -725,86 +699,59 @@ const RepositionLayerTool: FC<Props> = observer(
         <InteractionHint>
           {selectingCompositePart
             ? "Select a composite part by clicking it in the scene."
-            : item instanceof IonImageryCatalogItem
-              ? "Drag a white face to move the image region."
-              : "Drag white faces to move the layer and colored edges to rotate it."}
+            : "Drag white faces to move the layer and colored edges to rotate it."}
         </InteractionHint>
-        {!(item instanceof IonImageryCatalogItem) && (
-          <Legend>
-            <LegendItem>
-              <OriginSwatch />
-              <span>Model origin (0, 0, 0)</span>
-            </LegendItem>
-            <LegendItem>
-              <OriginalOriginSwatch />
-              <span>Position when editing started</span>
-            </LegendItem>
-          </Legend>
-        )}
-        {is2D ? (
-          <Legend>
-            <LegendItem>
-              <FaceSwatch />
-              <span>Side faces: move along the ground/surface</span>
-            </LegendItem>
-            {!(item instanceof IonImageryCatalogItem) && (
-              <LegendItem>
-                <EdgeSwatch
-                  color={REPOSITIONABLE_BOX_DRAWING_STYLE.verticalEdgeColor.toCssColorString()}
-                />
-                <span>Vertical cyan edge: rotate heading</span>
-              </LegendItem>
-            )}
-            <LegendItem>
-              <DisabledFaceSwatch />
-              <span>Top/bottom faces: disabled in 2D</span>
-            </LegendItem>
-          </Legend>
-        ) : (
-          <Legend>
-            <LegendItem>
-              <FaceSwatch />
-              <span>Side faces: move along the ground/surface</span>
-            </LegendItem>
-            <LegendItem>
-              <FaceSwatch />
-              <span>Top/bottom faces: move along box Z</span>
-            </LegendItem>
-            <LegendItem>
-              <EdgeSwatch
-                color={REPOSITIONABLE_BOX_DRAWING_STYLE.verticalEdgeColor.toCssColorString()}
-              />
-              <span>Vertical cyan edge: heading</span>
-            </LegendItem>
-            <LegendItem>
-              <EdgeSwatch
-                color={REPOSITIONABLE_BOX_DRAWING_STYLE.horizontalEdgeColor.toCssColorString()}
-              />
-              <span>Horizontal yellow edge: tilt</span>
-            </LegendItem>
-            <LegendItem>
-              <EdgeSwatch
-                color={REPOSITIONABLE_BOX_DRAWING_STYLE.freeEdgeColor.toCssColorString()}
-                diagonal
-              />
-              <span>Diagonal orange edge: free 3D rotation</span>
-            </LegendItem>
-          </Legend>
-        )}
+        <Legend>
+          <LegendItem>
+            <OriginSwatch />
+            <span>Model origin (0, 0, 0)</span>
+          </LegendItem>
+          <LegendItem>
+            <OriginalOriginSwatch />
+            <span>Position when editing started</span>
+          </LegendItem>
+        </Legend>
+        <Legend>
+          <LegendItem>
+            <FaceSwatch />
+            <span>Side faces: move along the ground/surface</span>
+          </LegendItem>
+          <LegendItem>
+            <FaceSwatch />
+            <span>Top/bottom faces: move along box Z</span>
+          </LegendItem>
+          <LegendItem>
+            <EdgeSwatch
+              color={REPOSITIONABLE_BOX_DRAWING_STYLE.verticalEdgeColor.toCssColorString()}
+            />
+            <span>Vertical cyan edge: heading</span>
+          </LegendItem>
+          <LegendItem>
+            <EdgeSwatch
+              color={REPOSITIONABLE_BOX_DRAWING_STYLE.horizontalEdgeColor.toCssColorString()}
+            />
+            <span>Horizontal yellow edge: tilt</span>
+          </LegendItem>
+          <LegendItem>
+            <EdgeSwatch
+              color={REPOSITIONABLE_BOX_DRAWING_STYLE.freeEdgeColor.toCssColorString()}
+              diagonal
+            />
+            <span>Diagonal orange edge: free 3D rotation</span>
+          </LegendItem>
+        </Legend>
         <Actions>
-          {!is2D && (
-            <StyledButton
-              primary
-              disabled={clampStatus === "working"}
-              onClick={clampToGround}
-            >
-              {clampStatus === "working"
-                ? "Clamping..."
-                : clampStatus === "success"
-                  ? "Ground clamped"
-                  : "Clamp to ground"}
-            </StyledButton>
-          )}
+          <StyledButton
+            primary
+            disabled={clampStatus === "working"}
+            onClick={clampToGround}
+          >
+            {clampStatus === "working"
+              ? "Clamping..."
+              : clampStatus === "success"
+                ? "Ground clamped"
+                : "Clamp to ground"}
+          </StyledButton>
           <StyledButton primary onClick={reset}>
             Reset position
           </StyledButton>
@@ -924,10 +871,6 @@ const FaceSwatch = styled.span`
   border: ${REPOSITIONABLE_BOX_DRAWING_STYLE.sideOutlineWidth}px solid
     ${REPOSITIONABLE_BOX_DRAWING_STYLE.sideOutlineColor.toCssColorString()};
   background: ${REPOSITIONABLE_BOX_DRAWING_STYLE.sideFillColor.toCssColorString()};
-`;
-
-const DisabledFaceSwatch = styled(FaceSwatch)`
-  opacity: 0.35;
 `;
 
 const OriginSwatch = styled.span`

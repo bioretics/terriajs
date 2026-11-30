@@ -20,7 +20,6 @@ import Ellipsoid from "terriajs-cesium/Source/Core/Ellipsoid";
 import HeadingPitchRoll from "terriajs-cesium/Source/Core/HeadingPitchRoll";
 import Transforms from "terriajs-cesium/Source/Core/Transforms";
 import createRepositionableBoxDrawing from "./createRepositionableBoxDrawing";
-import ViewerMode from "./ViewerMode";
 import RepositionableLayer, {
   RepositionableLayerAdapter
 } from "./RepositionableLayer";
@@ -179,19 +178,12 @@ export default class RepositionableComposite {
       ),
       1
     );
-    const is2D =
-      cesium.terria.mainViewer.viewerMode === ViewerMode.Cesium2D ||
-      item.repositionMode === "2d";
     const editorTransform = Matrix4.fromTranslationQuaternionRotationScale(
       aggregateCenter,
       Quaternion.IDENTITY,
       new Cartesian3(aggregateRadius, aggregateRadius, aggregateRadius)
     );
-    const boxDrawing = createRepositionableBoxDrawing(
-      cesium,
-      editorTransform,
-      is2D
-    );
+    const boxDrawing = createRepositionableBoxDrawing(cesium, editorTransform);
     boxDrawing.enableRotation = true;
 
     const initialItemMatrices = new Map(
@@ -241,8 +233,7 @@ export default class RepositionableComposite {
               member,
               modelMatrix,
               aggregateCenter,
-              initialItemMatrix,
-              is2D
+              initialItemMatrix
             );
           }
         });

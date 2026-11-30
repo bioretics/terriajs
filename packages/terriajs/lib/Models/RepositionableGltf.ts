@@ -11,7 +11,6 @@ import createRepositionableBoxDrawing from "./createRepositionableBoxDrawing";
 import Cesium from "./Cesium";
 import CommonStrata from "./Definition/CommonStrata";
 import updateModelFromJson from "./Definition/updateModelFromJson";
-import ViewerMode from "./ViewerMode";
 import RepositionableLayer, {
   RepositionableLayerAdapter,
   getDefaultTrait
@@ -34,8 +33,7 @@ function previewModelMatrix(
   modelMatrix: Matrix4,
   initialEditorCenter: Cartesian3,
   initialItemPosition: Cartesian3,
-  initialWorldRotation: Quaternion,
-  is2D: boolean
+  initialWorldRotation: Quaternion
 ) {
   const editorPosition = Matrix4.getTranslation(modelMatrix, new Cartesian3());
   const editorMove = Cartesian3.subtract(
@@ -59,19 +57,11 @@ function previewModelMatrix(
     !Quaternion.equalsEpsilon(worldRotation, initialWorldRotation, 0.000001)
   ) {
     const hpr = Transforms.fixedFrameToHeadingPitchRoll(modelMatrix);
-    if (is2D) {
-      HeadingPitchRollTraits.setFromHeadingPitchRoll(
-        item.rotation,
-        CommonStrata.user,
-        new HeadingPitchRoll(hpr.heading, 0, 0)
-      );
-    } else {
-      HeadingPitchRollTraits.setFromHeadingPitchRoll(
-        item.rotation,
-        CommonStrata.user,
-        hpr
-      );
-    }
+    HeadingPitchRollTraits.setFromHeadingPitchRoll(
+      item.rotation,
+      CommonStrata.user,
+      hpr
+    );
   }
 }
 
@@ -80,9 +70,6 @@ export default class RepositionableGltf extends RepositionableLayer<
   RepositionableItem
 > {
   private constructor(item: RepositionableItem, cesium: Cesium) {
-    const is2D =
-      cesium.terria.mainViewer.viewerMode === ViewerMode.Cesium2D ||
-      item.repositionMode === "2d";
     const center = item.cesiumPosition;
     const initialEditorCenter = Cartesian3.clone(center);
     const initialItemPosition = Cartesian3.clone(center);
@@ -99,11 +86,7 @@ export default class RepositionableGltf extends RepositionableLayer<
       itemRotation,
       new Cartesian3(radius, radius, radius)
     );
-    const boxDrawing = createRepositionableBoxDrawing(
-      cesium,
-      editorTransform,
-      is2D
-    );
+    const boxDrawing = createRepositionableBoxDrawing(cesium, editorTransform);
 
     const adapter: RepositionableLayerAdapter<
       TransformationSnapshot,
@@ -142,8 +125,7 @@ export default class RepositionableGltf extends RepositionableLayer<
           modelMatrix,
           initialEditorCenter,
           initialItemPosition,
-          initialWorldRotation,
-          is2D
+          initialWorldRotation
         );
       },
       restore: (snapshot) => {

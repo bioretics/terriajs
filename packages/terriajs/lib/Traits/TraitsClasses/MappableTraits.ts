@@ -313,14 +313,6 @@ class MappableTraits extends mixTraits(AttributionTraits) {
       "When true, shows the Reposition control for this catalog item. The item must also provide a supported repositioning adapter."
   })
   isRepositionable: boolean = false;
-
-  @primitiveTrait({
-    type: "string",
-    name: "Reposition mode",
-    description:
-      "Optional dimensionality override for repositioning: '2d' for ground-only XY and heading movement, or '3d' for full XYZ and heading/pitch/roll movement."
-  })
-  repositionMode?: "2d" | "3d";
 }
 
 /* eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging */
