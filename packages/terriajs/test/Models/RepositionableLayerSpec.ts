@@ -233,8 +233,9 @@ describe("RepositionableLayer", function () {
     expect(harness.deactivated).toBeTrue();
   });
 
-  it("restores defaults in place without ending the session", function () {
+  it("restores defaults in place without ending the session", async function () {
     const harness = createHarness();
+    await Promise.resolve();
 
     harness.controller.restoreToDefault();
 
@@ -273,11 +274,9 @@ describe("RepositionableLayer", function () {
 
     expect(exported.filename).toBe("repositioned-layer.json");
     expect(json.workbench).toEqual(["repositioned-layer"]);
-    expect(json.models["repositioned-layer"].strata.definition.name).toBe(
+    expect(json.models["repositioned-layer"].definition.name).toBe(
       "Repositioned Layer"
     );
-    expect(json.models["repositioned-layer"].strata.user.isRepositionable).toBe(
-      true
-    );
+    expect(json.models["repositioned-layer"].user.isRepositionable).toBe(true);
   });
 });
