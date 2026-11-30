@@ -76,7 +76,6 @@ export function createCompositeTransform(
 
 export default class RepositionableComposite {
   private readonly initialSnapshots: RepositionableCompositeSnapshot[];
-  private readonly defaultSnapshots: RepositionableCompositeSnapshot[];
   private activePieceController?: Repositionable3DTiles;
   private selectedPiece?: RepositionableItem;
   private selectionHandler?: ScreenSpaceEventHandler;
@@ -116,14 +115,6 @@ export default class RepositionableComposite {
           new Cartesian3()
         )
       }));
-    this.defaultSnapshots = memberItems.map((member) => ({
-      item: member,
-      snapshot: defaultTransformation(member),
-      originPosition: Matrix4.getTranslation(
-        member.modelMatrix,
-        new Cartesian3()
-      )
-    }));
     if (mode === "pieces") {
       this.beginPieceSelection();
     }
@@ -231,8 +222,17 @@ export default class RepositionableComposite {
             new Cartesian3()
           )
         })),
+      restoreToDefault: () => {
+        memberItems.forEach((member) => restoreTransformation(member, {}));
+      },
       originPosition: () =>
         Matrix4.getTranslation(boxDrawing.getTransform(), new Cartesian3()),
+      activate: (drawing) => {
+        item.repositionBoxDrawing = drawing;
+      },
+      deactivate: () => {
+        item.repositionBoxDrawing = undefined;
+      },
       preview: (modelMatrix) => {
         memberItems.forEach((member) => {
           const initialItemMatrix = initialItemMatrices.get(member);
@@ -363,13 +363,17 @@ export default class RepositionableComposite {
       this.wholeController.reset();
     } else {
       this.activePieceController?.save();
-      this.restoreSnapshots(this.defaultSnapshots);
+      this.restoreMemberDefaults();
       this.finishPieceSelection();
     }
   }
 
   restoreToDefault() {
-    this.restoreSnapshots(this.defaultSnapshots);
+    if (this.wholeController) {
+      this.wholeController.restoreToDefault();
+    } else {
+      this.restoreMemberDefaults();
+    }
   }
 
   async clampToGround(): Promise<boolean> {
@@ -439,5 +443,9 @@ export default class RepositionableComposite {
     snapshots.forEach(({ item, snapshot }) =>
       restoreTransformation(item, snapshot)
     );
+  }
+
+  private restoreMemberDefaults() {
+    this.memberItems.forEach((member) => restoreTransformation(member, {}));
   }
 }

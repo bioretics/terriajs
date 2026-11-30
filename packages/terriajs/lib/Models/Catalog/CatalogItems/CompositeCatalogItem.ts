@@ -1,5 +1,12 @@
 import i18next from "i18next";
-import { action, autorun, computed, runInAction, makeObservable } from "mobx";
+import {
+  action,
+  autorun,
+  computed,
+  observable,
+  runInAction,
+  makeObservable
+} from "mobx";
 import DeveloperError from "terriajs-cesium/Source/Core/DeveloperError";
 import filterOutUndefined from "../../../Core/filterOutUndefined";
 import isDefined from "../../../Core/isDefined";
@@ -13,6 +20,7 @@ import CreateModel from "../../Definition/CreateModel";
 import { ModelConstructorParameters } from "../../Definition/Model";
 import { BaseModel } from "../../Definition/Model";
 import RepositionableMixin from "../../../ModelMixins/RepositionableMixin";
+import RepositionableBoxDrawing from "../../RepositionableBoxDrawing";
 
 export default class CompositeCatalogItem extends MappableMixin(
   RepositionableMixin(
@@ -20,6 +28,9 @@ export default class CompositeCatalogItem extends MappableMixin(
   )
 ) {
   static readonly type = "composite";
+
+  @observable.ref
+  repositionBoxDrawing?: RepositionableBoxDrawing;
 
   private _visibilityDisposer = autorun(() => {
     this.syncVisibilityToMembers();
@@ -90,6 +101,9 @@ export default class CompositeCatalogItem extends MappableMixin(
     this.memberModels.filter(MappableMixin.isMixedInto).forEach((model) => {
       result.push(...model.mapItems);
     });
+    if (this.repositionBoxDrawing) {
+      result.push(this.repositionBoxDrawing.dataSource);
+    }
     return result;
   }
 
