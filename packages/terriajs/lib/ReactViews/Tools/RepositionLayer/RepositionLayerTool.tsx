@@ -119,7 +119,6 @@ const RepositionLayerTool: FC<Props> = observer(
     }>({ item });
     const originMarkerItemRef = useRef(item);
     const initialOriginPositionRef = useRef<Cartesian3>();
-    const resetInPlaceRef = useRef(false);
     const [clampStatus, setClampStatus] = useState<
       "idle" | "working" | "success" | "unavailable"
     >("idle");
@@ -189,12 +188,10 @@ const RepositionLayerTool: FC<Props> = observer(
 
     const reset = action(() => {
       controllerRef.current?.restoreToDefault?.();
-      resetInPlaceRef.current = true;
       setCoordinateStatus("idle");
       setClampStatus("idle");
       setSelectedCompositePart(undefined);
       setWholeTransformVersion((version) => version + 1);
-      setControllerGeneration((generation) => generation + 1);
     });
 
     const clampToGround = action(async () => {
@@ -467,10 +464,7 @@ const RepositionLayerTool: FC<Props> = observer(
 
       return () => {
         document.removeEventListener("keydown", onKeyDown);
-        if (resetInPlaceRef.current) {
-          resetInPlaceRef.current = false;
-          controllerRef.current?.save();
-        } else if (
+        if (
           item instanceof CompositeCatalogItem &&
           compositeModeRef.current !== compositeMode
         ) {

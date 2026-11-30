@@ -281,27 +281,51 @@ export default class Repositionable3DTiles extends RepositionableLayer<
     cesium: Cesium,
     tileset: Cesium3DTileset
   ) {
-    const center = tileset.boundingSphere.center;
-    const radius = tileset.boundingSphere.radius;
-    const initialEditorCenter = Cartesian3.clone(center);
-    const initialItemMatrix = Matrix4.clone(item.modelMatrix);
-    const savedHpr = HeadingPitchRoll.fromDegrees(
-      item.rotation.heading ?? 0,
-      item.rotation.pitch ?? 0,
-      item.rotation.roll ?? 0
-    );
-    const itemRotation = Transforms.headingPitchRollQuaternion(
-      center,
-      savedHpr
-    );
-    const initialWorldRotation = Quaternion.clone(itemRotation);
-    const editorTransform = Matrix4.fromTranslationQuaternionRotationScale(
-      center,
-      itemRotation,
-      new Cartesian3(radius, radius, radius)
+    const buildEditorState = () => {
+      const center = Cartesian3.clone(tileset.boundingSphere.center);
+      const radius = Math.max(tileset.boundingSphere.radius, 1);
+      const itemMatrix = Matrix4.clone(item.modelMatrix);
+      const savedHpr = HeadingPitchRoll.fromDegrees(
+        item.rotation.heading ?? 0,
+        item.rotation.pitch ?? 0,
+        item.rotation.roll ?? 0
+      );
+      const worldRotation = Transforms.headingPitchRollQuaternion(
+        center,
+        savedHpr
+      );
+      const editorTransform = Matrix4.fromTranslationQuaternionRotationScale(
+        center,
+        worldRotation,
+        new Cartesian3(radius, radius, radius)
+      );
+      return {
+        initialEditorCenter: center,
+        initialItemMatrix: itemMatrix,
+        initialWorldRotation: Quaternion.clone(worldRotation),
+        editorTransform
+      };
+    };
+
+    const editorState = buildEditorState();
+    const previewContext = {
+      initialEditorCenter: editorState.initialEditorCenter,
+      initialItemMatrix: editorState.initialItemMatrix,
+      initialWorldRotation: editorState.initialWorldRotation
+    };
+
+    const boxDrawing = createRepositionableBoxDrawing(
+      cesium,
+      editorState.editorTransform
     );
 
-    const boxDrawing = createRepositionableBoxDrawing(cesium, editorTransform);
+    const syncEditorToRestoredState = () => {
+      const next = buildEditorState();
+      previewContext.initialEditorCenter = next.initialEditorCenter;
+      previewContext.initialItemMatrix = next.initialItemMatrix;
+      previewContext.initialWorldRotation = next.initialWorldRotation;
+      boxDrawing.setTransformAndNotify(next.editorTransform);
+    };
     const adapter: RepositionableLayerAdapter<
       TransformationSnapshot,
       RepositionableItem
@@ -317,18 +341,20 @@ export default class Repositionable3DTiles extends RepositionableLayer<
         scale: item.scale
       }),
       defaultSnapshot: () => defaultTransformation(item),
-      restoreToDefault: () => restoreTransformation(item, {}),
+      restoreToDefault: () =>
+        restoreTransformation(item, defaultTransformation(item)),
       originPosition: () =>
         Matrix4.getTranslation(item.modelMatrix, new Cartesian3()),
       preview: (modelMatrix) => {
         previewModelMatrix(
           item,
           modelMatrix,
-          initialEditorCenter,
-          initialItemMatrix,
-          initialWorldRotation
+          previewContext.initialEditorCenter,
+          previewContext.initialItemMatrix,
+          previewContext.initialWorldRotation
         );
       },
+      syncEditorToRestoredState: syncEditorToRestoredState,
       restore: (snapshot) => {
         updateModelFromJson(item.origin, CommonStrata.user, {
           latitude: snapshot.latitude,

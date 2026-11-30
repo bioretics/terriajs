@@ -15,6 +15,10 @@ export interface RepositionableLayerAdapter<
   preview(modelMatrix: Matrix4): void;
   restore(snapshot: TSnapshot): void;
   restoreToDefault?(): void;
+  /** Re-align the editing box after traits are restored to defaults. */
+  syncEditorToRestoredState?(): void;
+  /** Persist session preview changes before the editor closes on save. */
+  commitReposition?(): void;
   originPosition?(): Cartesian3 | undefined;
   activate?(boxDrawing: RepositionableBoxDrawing): void;
   deactivate?(): void;
@@ -111,6 +115,7 @@ export default class RepositionableLayer<
   save() {
     if (this.finished) return;
     this.finished = true;
+    this.adapter.commitReposition?.();
     this.dispose();
   }
 
@@ -131,6 +136,22 @@ export default class RepositionableLayer<
   restoreToDefault() {
     if (this.finished) return;
     this.restoreDefault();
+    const syncEditor = () => {
+      if (this.disposed || this.finished) return;
+      this.adapter.syncEditorToRestoredState?.();
+      this.boxDrawing.setOriginMarkerPosition(this.adapter.originPosition?.());
+    };
+    if (this.adapter.syncEditorToRestoredState) {
+      const { scene } = this.cesium;
+      const onPostRender = () => {
+        scene.postRender.removeEventListener(onPostRender);
+        syncEditor();
+      };
+      scene.postRender.addEventListener(onPostRender);
+      scene.requestRender();
+    } else {
+      syncEditor();
+    }
   }
 
   private restoreDefault() {

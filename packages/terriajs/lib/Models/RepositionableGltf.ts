@@ -1,7 +1,6 @@
 import Matrix3 from "terriajs-cesium/Source/Core/Matrix3";
 import Matrix4 from "terriajs-cesium/Source/Core/Matrix4";
 import Cartesian3 from "terriajs-cesium/Source/Core/Cartesian3";
-import HeadingPitchRoll from "terriajs-cesium/Source/Core/HeadingPitchRoll";
 import Quaternion from "terriajs-cesium/Source/Core/Quaternion";
 import Transforms from "terriajs-cesium/Source/Core/Transforms";
 import GltfMixin from "../ModelMixins/GltfMixin";
@@ -15,7 +14,6 @@ import RepositionableLayer, {
   RepositionableLayerAdapter,
   getDefaultTrait
 } from "./RepositionableLayer";
-
 type RepositionableItem = GltfMixin.Instance;
 
 interface TransformationSnapshot {
@@ -28,12 +26,63 @@ interface TransformationSnapshot {
   scale?: number;
 }
 
+interface GltfEditorState {
+  initialEditorCenter: Cartesian3;
+  initialWorldRotation: Quaternion;
+  initialCornerOffsetLocal: Cartesian3;
+  editorTransform: Matrix4;
+  boxExtent: number;
+}
+
+function cornerOffsetInModelFrame(
+  anchor: Cartesian3,
+  center: Cartesian3,
+  orientation: Quaternion
+): Cartesian3 {
+  const offsetWorld = Cartesian3.subtract(anchor, center, new Cartesian3());
+  const inverseOrientation = Quaternion.inverse(orientation, new Quaternion());
+  return Matrix3.multiplyByVector(
+    Matrix3.fromQuaternion(inverseOrientation),
+    offsetWorld,
+    new Cartesian3()
+  );
+}
+
+function buildGltfEditorState(
+  item: RepositionableItem,
+  cesium: Cesium
+): GltfEditorState {
+  const boundingSphere = item.getRepositioningBoundingSphere(cesium);
+  const initialEditorCenter = Cartesian3.clone(boundingSphere.center);
+  const catalogScale = Math.max(item.scale ?? 1, 1);
+  // BoxDrawing `trs.scale` is the full width of the box along each axis (half-width = scale/2).
+  const measuredExtent = boundingSphere.radius * 2 * 1.05;
+  const boxExtent = Math.max(measuredExtent, catalogScale * 1.05, 1);
+  const entityRotation = Quaternion.clone(item.cesiumRotation);
+  const editorTransform = Matrix4.fromTranslationQuaternionRotationScale(
+    initialEditorCenter,
+    entityRotation,
+    new Cartesian3(boxExtent, boxExtent, boxExtent)
+  );
+  return {
+    initialEditorCenter,
+    initialWorldRotation: entityRotation,
+    initialCornerOffsetLocal: cornerOffsetInModelFrame(
+      item.cesiumPosition,
+      initialEditorCenter,
+      entityRotation
+    ),
+    editorTransform,
+    boxExtent
+  };
+}
+
 function previewModelMatrix(
   item: RepositionableItem,
   modelMatrix: Matrix4,
   initialEditorCenter: Cartesian3,
-  initialItemPosition: Cartesian3,
-  initialWorldRotation: Quaternion
+  initialWorldRotation: Quaternion,
+  initialCornerOffsetLocal: Cartesian3
 ) {
   const editorPosition = Matrix4.getTranslation(modelMatrix, new Cartesian3());
   const editorMove = Cartesian3.subtract(
@@ -41,22 +90,42 @@ function previewModelMatrix(
     initialEditorCenter,
     new Cartesian3()
   );
-  const position = Cartesian3.add(
-    initialItemPosition,
+  const newCenter = Cartesian3.add(
+    initialEditorCenter,
     editorMove,
     new Cartesian3()
   );
-
-  LatLonHeightTraits.setFromCartesian(item.origin, CommonStrata.user, position);
 
   const worldRotation = Quaternion.fromRotationMatrix(
     Matrix4.getRotation(modelMatrix, new Matrix3()),
     new Quaternion()
   );
+  const rotatedCornerOffset = Matrix3.multiplyByVector(
+    Matrix3.fromQuaternion(worldRotation),
+    initialCornerOffsetLocal,
+    new Cartesian3()
+  );
+  const newCorner = Cartesian3.add(
+    newCenter,
+    rotatedCornerOffset,
+    new Cartesian3()
+  );
+
+  LatLonHeightTraits.setFromCartesian(
+    item.origin,
+    CommonStrata.user,
+    newCorner
+  );
+
   if (
     !Quaternion.equalsEpsilon(worldRotation, initialWorldRotation, 0.000001)
   ) {
-    const hpr = Transforms.fixedFrameToHeadingPitchRoll(modelMatrix);
+    const cornerMatrix = Matrix4.fromTranslationQuaternionRotationScale(
+      newCorner,
+      worldRotation,
+      Cartesian3.ONE
+    );
+    const hpr = Transforms.fixedFrameToHeadingPitchRoll(cornerMatrix);
     HeadingPitchRollTraits.setFromHeadingPitchRoll(
       item.rotation,
       CommonStrata.user,
@@ -69,24 +138,30 @@ export default class RepositionableGltf extends RepositionableLayer<
   TransformationSnapshot,
   RepositionableItem
 > {
+  private readonly removeBoundsRefreshListener?: () => void;
+
   private constructor(item: RepositionableItem, cesium: Cesium) {
-    const center = item.cesiumPosition;
-    const initialEditorCenter = Cartesian3.clone(center);
-    const initialItemPosition = Cartesian3.clone(center);
-
-    const { heading = 0, pitch = 0, roll = 0 } = item.rotation;
-    const hpr = HeadingPitchRoll.fromDegrees(heading, pitch, roll);
-    const itemRotation = Transforms.headingPitchRollQuaternion(center, hpr);
-    const initialWorldRotation = Quaternion.clone(item.cesiumRotation);
-    const boundingSphere = item.getRepositioningBoundingSphere(cesium);
-    const radius = Math.max(boundingSphere.radius, 1);
-
-    const editorTransform = Matrix4.fromTranslationQuaternionRotationScale(
-      boundingSphere.center,
-      itemRotation,
-      new Cartesian3(radius, radius, radius)
+    const editorState = buildGltfEditorState(item, cesium);
+    const boxDrawing = createRepositionableBoxDrawing(
+      cesium,
+      editorState.editorTransform
     );
-    const boxDrawing = createRepositionableBoxDrawing(cesium, editorTransform);
+
+    const previewContext = {
+      initialEditorCenter: editorState.initialEditorCenter,
+      initialWorldRotation: editorState.initialWorldRotation,
+      initialCornerOffsetLocal: editorState.initialCornerOffsetLocal,
+      boxExtent: editorState.boxExtent
+    };
+
+    const syncEditorToItem = () => {
+      const next = buildGltfEditorState(item, cesium);
+      previewContext.initialEditorCenter = next.initialEditorCenter;
+      previewContext.initialWorldRotation = next.initialWorldRotation;
+      previewContext.initialCornerOffsetLocal = next.initialCornerOffsetLocal;
+      previewContext.boxExtent = next.boxExtent;
+      boxDrawing.setTransformAndNotify(next.editorTransform);
+    };
 
     const adapter: RepositionableLayerAdapter<
       TransformationSnapshot,
@@ -123,9 +198,9 @@ export default class RepositionableGltf extends RepositionableLayer<
         previewModelMatrix(
           item,
           modelMatrix,
-          initialEditorCenter,
-          initialItemPosition,
-          initialWorldRotation
+          previewContext.initialEditorCenter,
+          previewContext.initialWorldRotation,
+          previewContext.initialCornerOffsetLocal
         );
       },
       restore: (snapshot) => {
@@ -144,10 +219,43 @@ export default class RepositionableGltf extends RepositionableLayer<
         } else {
           item.setTrait(CommonStrata.user, "scale", undefined);
         }
+      },
+      syncEditorToRestoredState: syncEditorToItem
+    };
+
+    super(adapter, cesium, boxDrawing);
+
+    boxDrawing.enableRotation = true;
+
+    const fallbackExtent = Math.max(item.scale ?? 1, 1);
+    let frames = 0;
+    const onPostRender = () => {
+      frames += 1;
+      const next = buildGltfEditorState(item, cesium);
+      const centerShift = Cartesian3.distance(
+        next.initialEditorCenter,
+        previewContext.initialEditorCenter
+      );
+      if (
+        next.boxExtent > previewContext.boxExtent * 1.02 ||
+        centerShift > 0.05 ||
+        next.boxExtent > fallbackExtent * 1.2
+      ) {
+        syncEditorToItem();
+      }
+      if (frames >= 300) {
+        cesium.scene.postRender.removeEventListener(onPostRender);
       }
     };
-    super(adapter, cesium, boxDrawing);
-    boxDrawing.enableRotation = true;
+    cesium.scene.postRender.addEventListener(onPostRender);
+    this.removeBoundsRefreshListener = () => {
+      cesium.scene.postRender.removeEventListener(onPostRender);
+    };
+  }
+
+  dispose(): void {
+    this.removeBoundsRefreshListener?.();
+    super.dispose();
   }
 
   static create(

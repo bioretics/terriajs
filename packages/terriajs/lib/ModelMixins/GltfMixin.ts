@@ -1,6 +1,8 @@
 import i18next from "i18next";
 import { autorun, computed, makeObservable, override } from "mobx";
 import Cartesian3 from "terriajs-cesium/Source/Core/Cartesian3";
+import Matrix3 from "terriajs-cesium/Source/Core/Matrix3";
+import Matrix4 from "terriajs-cesium/Source/Core/Matrix4";
 import HeadingPitchRoll from "terriajs-cesium/Source/Core/HeadingPitchRoll";
 import Quaternion from "terriajs-cesium/Source/Core/Quaternion";
 import Transforms from "terriajs-cesium/Source/Core/Transforms";
@@ -41,6 +43,36 @@ export interface GltfTransformationJson {
     roll?: number;
   };
   scale?: number;
+}
+
+function getEstimatedRepositioningBoundingSphere(
+  item: InstanceType<ReturnType<typeof GltfMixin>>,
+  anchor: Cartesian3
+): BoundingSphere {
+  const scale = Math.max(item.scale ?? 1, 1);
+  const { heading = 0, pitch = 0, roll = 0 } = item.rotation;
+  const hpr = HeadingPitchRoll.fromDegrees(heading, pitch, roll);
+  const fixedFrame = Transforms.headingPitchRollToFixedFrame(anchor, hpr);
+  const rotation = Matrix4.getRotation(fixedFrame, new Matrix3());
+  const half = scale * 0.5;
+  const localCenter = new Cartesian3(half, half, half);
+  const worldOffset = Matrix3.multiplyByVector(
+    rotation,
+    localCenter,
+    new Cartesian3()
+  );
+  const center = Cartesian3.add(anchor, worldOffset, new Cartesian3());
+  const radius = scale * (Math.sqrt(3) * 0.5);
+  return new BoundingSphere(center, radius);
+}
+
+function expandBoundingSphereForAnchor(
+  sphere: BoundingSphere,
+  anchor: Cartesian3
+): BoundingSphere {
+  const anchorOffset = Cartesian3.distance(anchor, sphere.center);
+  const radius = Math.max(sphere.radius + anchorOffset, sphere.radius, 1);
+  return new BoundingSphere(Cartesian3.clone(sphere.center), radius);
 }
 
 function GltfMixin<T extends AbstractConstructor<BaseType>>(Base: T) {
@@ -278,8 +310,13 @@ function GltfMixin<T extends AbstractConstructor<BaseType>>(Base: T) {
     getRepositioningBoundingSphere(
       cesium: import("../Models/Cesium").default
     ): BoundingSphere {
-      const fallbackRadius = Math.max(this.scale ?? 1, 1);
-      const fallback = new BoundingSphere(this.cesiumPosition, fallbackRadius);
+      const anchor = this.cesiumPosition;
+      const estimated = getEstimatedRepositioningBoundingSphere(this, anchor);
+
+      const globeClippingSphere = this.globeClippingBoundingSphere;
+      if (globeClippingSphere && globeClippingSphere.radius > 0) {
+        return expandBoundingSphereForAnchor(globeClippingSphere, anchor);
+      }
 
       try {
         const measured = new BoundingSphere();
@@ -289,12 +326,19 @@ function GltfMixin<T extends AbstractConstructor<BaseType>>(Base: T) {
           measured
         );
         if (state === BoundingSphereState.DONE && measured.radius > 0) {
-          return BoundingSphere.clone(measured);
+          return expandBoundingSphereForAnchor(measured, anchor);
+        }
+        if (
+          measured.radius > 0 &&
+          Cartesian3.distance(measured.center, anchor) <
+            Math.max(this.scale ?? 1, 1) * 0.05
+        ) {
+          return estimated;
         }
       } catch {
         // The model is still loading or its visualizer is unavailable.
       }
-      return fallback;
+      return estimated;
     }
 
     @computed

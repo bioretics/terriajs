@@ -52,10 +52,22 @@ export default class I3SCatalogItem extends Cesium3dTilesStyleMixin(
 
   @observable
   private dataProvider?: I3SDataProvider;
+  @observable
+  private repositioningEditActive = false;
   private readonly originalTilesetMatrices = new WeakMap<
     Cesium3DTileset,
     Matrix4
   >();
+
+  get isRepositioningEditActive() {
+    return this.repositioningEditActive;
+  }
+
+  setRepositioningEditActive(active: boolean) {
+    runInAction(() => {
+      this.repositioningEditActive = active;
+    });
+  }
 
   constructor(...args: ModelConstructorParameters) {
     super(...args);
@@ -141,46 +153,52 @@ export default class I3SCatalogItem extends Cesium3dTilesStyleMixin(
         const tileset = layer.tileset;
 
         if (tileset) {
-          let originalMatrix = this.originalTilesetMatrices.get(tileset);
-          if (originalMatrix === undefined) {
-            originalMatrix = Matrix4.clone(tileset.modelMatrix);
-            this.originalTilesetMatrices.set(tileset, originalMatrix);
+          if (!this.repositioningEditActive) {
+            let originalMatrix = this.originalTilesetMatrices.get(tileset);
+            if (originalMatrix === undefined) {
+              originalMatrix = Matrix4.clone(tileset.modelMatrix);
+              this.originalTilesetMatrices.set(tileset, originalMatrix);
+            }
+
+            let position = Matrix4.getTranslation(
+              originalMatrix,
+              new Cartesian3()
+            );
+            let orientation = Quaternion.fromRotationMatrix(
+              Matrix4.getRotation(originalMatrix, new Matrix3()),
+              new Quaternion()
+            );
+            let scale = Matrix4.getScale(originalMatrix, new Cartesian3());
+
+            const { latitude, longitude, height } = this.origin;
+            if (latitude !== undefined && longitude !== undefined) {
+              position = Cartesian3.fromDegrees(longitude, latitude, height);
+            }
+
+            const { heading, pitch, roll } = this.rotation;
+            if (
+              heading !== undefined &&
+              pitch !== undefined &&
+              roll !== undefined
+            ) {
+              const hpr = HeadingPitchRoll.fromDegrees(heading, pitch, roll);
+              orientation = Transforms.headingPitchRollQuaternion(
+                position,
+                hpr
+              );
+            }
+
+            if (this.scale !== undefined) {
+              scale = new Cartesian3(this.scale, this.scale, this.scale);
+            }
+
+            tileset.modelMatrix =
+              Matrix4.fromTranslationQuaternionRotationScale(
+                position,
+                orientation,
+                scale
+              );
           }
-
-          let position = Matrix4.getTranslation(
-            originalMatrix,
-            new Cartesian3()
-          );
-          let orientation = Quaternion.fromRotationMatrix(
-            Matrix4.getRotation(originalMatrix, new Matrix3()),
-            new Quaternion()
-          );
-          let scale = Matrix4.getScale(originalMatrix, new Cartesian3());
-
-          const { latitude, longitude, height } = this.origin;
-          if (latitude !== undefined && longitude !== undefined) {
-            position = Cartesian3.fromDegrees(longitude, latitude, height);
-          }
-
-          const { heading, pitch, roll } = this.rotation;
-          if (
-            heading !== undefined &&
-            pitch !== undefined &&
-            roll !== undefined
-          ) {
-            const hpr = HeadingPitchRoll.fromDegrees(heading, pitch, roll);
-            orientation = Transforms.headingPitchRollQuaternion(position, hpr);
-          }
-
-          if (this.scale !== undefined) {
-            scale = new Cartesian3(this.scale, this.scale, this.scale);
-          }
-
-          tileset.modelMatrix = Matrix4.fromTranslationQuaternionRotationScale(
-            position,
-            orientation,
-            scale
-          );
 
           tileset.style = toJS(this.cesiumTileStyle);
           tileset.shadows = this.cesiumShadows;
