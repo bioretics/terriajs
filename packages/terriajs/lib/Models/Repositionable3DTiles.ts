@@ -128,6 +128,26 @@ export function defaultTransformation(
   );
 }
 
+export function hasUserRepositionOverrides(item: RepositionableItem): boolean {
+  const userStratum = item.strata.get(CommonStrata.user) as
+    | Record<string, unknown>
+    | undefined;
+  if (!userStratum) {
+    return false;
+  }
+  return (
+    userStratum.origin !== undefined ||
+    userStratum.rotation !== undefined ||
+    userStratum.scale !== undefined
+  );
+}
+
+export function clearUserRepositionOverrides(item: RepositionableItem) {
+  item.setTrait(CommonStrata.user, "origin", undefined);
+  item.setTrait(CommonStrata.user, "rotation", undefined);
+  item.setTrait(CommonStrata.user, "scale", undefined);
+}
+
 export function restoreTransformation(
   item: RepositionableItem,
   snapshot: TransformationSnapshot
@@ -341,8 +361,7 @@ export default class Repositionable3DTiles extends RepositionableLayer<
         scale: item.scale
       }),
       defaultSnapshot: () => defaultTransformation(item),
-      restoreToDefault: () =>
-        restoreTransformation(item, defaultTransformation(item)),
+      restoreToDefault: () => clearUserRepositionOverrides(item),
       originPosition: () =>
         Matrix4.getTranslation(item.modelMatrix, new Cartesian3()),
       preview: (modelMatrix) => {

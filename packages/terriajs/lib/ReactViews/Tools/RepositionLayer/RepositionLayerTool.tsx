@@ -8,6 +8,8 @@ import Cesium3dTilesMixin from "../../../ModelMixins/Cesium3dTilesMixin";
 import GltfMixin from "../../../ModelMixins/GltfMixin";
 import Repositionable3DTiles, {
   TransformationSnapshot,
+  defaultTransformation,
+  hasUserRepositionOverrides,
   transformationSnapshotFromModelMatrix
 } from "../../../Models/Repositionable3DTiles";
 import RepositionableGltf from "../../../Models/RepositionableGltf";
@@ -67,18 +69,32 @@ function sameCoordinateValue(value: number, current: number | undefined) {
 }
 
 function getEditableTransformation(item: EditableTransformationItem) {
-  const modelTransformation = Cesium3dTilesMixin.isMixedInto(item)
-    ? transformationSnapshotFromModelMatrix(item.modelMatrix)
-    : undefined;
+  if (Cesium3dTilesMixin.isMixedInto(item)) {
+    if (!hasUserRepositionOverrides(item)) {
+      return defaultTransformation(item);
+    }
+    const modelTransformation = transformationSnapshotFromModelMatrix(
+      item.modelMatrix
+    );
+    return {
+      latitude: modelTransformation?.latitude ?? item.origin.latitude,
+      longitude: modelTransformation?.longitude ?? item.origin.longitude,
+      height: modelTransformation?.height ?? item.origin.height,
+      heading: modelTransformation?.heading ?? item.rotation.heading,
+      pitch: modelTransformation?.pitch ?? item.rotation.pitch,
+      roll: modelTransformation?.roll ?? item.rotation.roll,
+      scale: modelTransformation?.scale ?? item.scale
+    };
+  }
 
   return {
-    latitude: modelTransformation?.latitude ?? item.origin.latitude,
-    longitude: modelTransformation?.longitude ?? item.origin.longitude,
-    height: modelTransformation?.height ?? item.origin.height,
-    heading: modelTransformation?.heading ?? item.rotation.heading,
-    pitch: modelTransformation?.pitch ?? item.rotation.pitch,
-    roll: modelTransformation?.roll ?? item.rotation.roll,
-    scale: modelTransformation?.scale ?? item.scale
+    latitude: item.origin.latitude,
+    longitude: item.origin.longitude,
+    height: item.origin.height,
+    heading: item.rotation.heading,
+    pitch: item.rotation.pitch,
+    roll: item.rotation.roll,
+    scale: item.scale
   };
 }
 
