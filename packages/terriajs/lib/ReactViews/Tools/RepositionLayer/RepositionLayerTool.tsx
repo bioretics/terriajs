@@ -7,7 +7,8 @@ import { runInAction } from "mobx";
 import Cesium3dTilesMixin from "../../../ModelMixins/Cesium3dTilesMixin";
 import GltfMixin from "../../../ModelMixins/GltfMixin";
 import Repositionable3DTiles, {
-  TransformationSnapshot
+  TransformationSnapshot,
+  transformationSnapshotFromModelMatrix
 } from "../../../Models/Repositionable3DTiles";
 import RepositionableGltf from "../../../Models/RepositionableGltf";
 import RepositionableI3S from "../../../Models/RepositionableI3S";
@@ -64,6 +65,26 @@ function formatInputValue(value: number | undefined): string {
   return value === undefined ? "0" : String(value);
 }
 
+function sameCoordinateValue(value: number, current: number | undefined) {
+  return Math.abs(value - (current ?? 0)) < 1e-8;
+}
+
+function getEditableTransformation(item: EditableTransformationItem) {
+  const modelTransformation = Cesium3dTilesMixin.isMixedInto(item)
+    ? transformationSnapshotFromModelMatrix(item.modelMatrix)
+    : undefined;
+
+  return {
+    latitude: modelTransformation?.latitude ?? item.origin.latitude,
+    longitude: modelTransformation?.longitude ?? item.origin.longitude,
+    height: modelTransformation?.height ?? item.origin.height,
+    heading: modelTransformation?.heading ?? item.rotation.heading,
+    pitch: modelTransformation?.pitch ?? item.rotation.pitch,
+    roll: modelTransformation?.roll ?? item.rotation.roll,
+    scale: modelTransformation?.scale ?? item.scale
+  };
+}
+
 interface Props {
   viewState: ViewState;
   item: BaseModel;
@@ -112,28 +133,18 @@ const RepositionLayerTool: FC<Props> = observer(
       "idle" | "working" | "success" | "unavailable"
     >("idle");
     const [controllerGeneration, setControllerGeneration] = useState(0);
+    const itemInWorkbench = viewState.terria.workbench.contains(item);
+    const initialTransformation = isEditableTransformationItem(item)
+      ? getEditableTransformation(item)
+      : undefined;
     const [coordinateDraft, setCoordinateDraft] = useState({
-      latitude: formatInputValue(
-        isEditableTransformationItem(item) ? item.origin.latitude : undefined
-      ),
-      longitude: formatInputValue(
-        isEditableTransformationItem(item) ? item.origin.longitude : undefined
-      ),
-      height: formatInputValue(
-        isEditableTransformationItem(item) ? item.origin.height : undefined
-      ),
-      heading: formatInputValue(
-        isEditableTransformationItem(item) ? item.rotation.heading : undefined
-      ),
-      pitch: formatInputValue(
-        isEditableTransformationItem(item) ? item.rotation.pitch : undefined
-      ),
-      roll: formatInputValue(
-        isEditableTransformationItem(item) ? item.rotation.roll : undefined
-      ),
-      scale: formatInputValue(
-        isEditableTransformationItem(item) ? item.scale : undefined
-      )
+      latitude: formatInputValue(initialTransformation?.latitude),
+      longitude: formatInputValue(initialTransformation?.longitude),
+      height: formatInputValue(initialTransformation?.height),
+      heading: formatInputValue(initialTransformation?.heading),
+      pitch: formatInputValue(initialTransformation?.pitch),
+      roll: formatInputValue(initialTransformation?.roll),
+      scale: formatInputValue(initialTransformation?.scale)
     });
     const [coordinateStatus, setCoordinateStatus] = useState<
       "idle" | "invalid" | "applied"
@@ -143,6 +154,16 @@ const RepositionLayerTool: FC<Props> = observer(
       item instanceof CompositeCatalogItem && compositeMode === "pieces"
         ? selectedCompositePart
         : editableItem;
+    const editableTransformation = activeEditableItem
+      ? getEditableTransformation(activeEditableItem)
+      : undefined;
+    const editableLatitude = editableTransformation?.latitude;
+    const editableLongitude = editableTransformation?.longitude;
+    const editableHeight = editableTransformation?.height;
+    const editableHeading = editableTransformation?.heading;
+    const editablePitch = editableTransformation?.pitch;
+    const editableRoll = editableTransformation?.roll;
+    const editableScale = editableTransformation?.scale;
     const controllerRef = useRef<RepositionController | undefined>(undefined);
     const handlePieceSelected = useCallback((part?: BaseModel) => {
       setSelectedCompositePart(
@@ -216,7 +237,7 @@ const RepositionLayerTool: FC<Props> = observer(
         pitch: Number(coordinateDraft.pitch),
         roll: Number(coordinateDraft.roll),
         scale:
-          activeEditableItem?.scale === undefined
+          editableTransformation?.scale === undefined
             ? undefined
             : Number(coordinateDraft.scale)
       };
@@ -231,6 +252,33 @@ const RepositionLayerTool: FC<Props> = observer(
         (values.scale !== undefined && values.scale <= 0)
       ) {
         setCoordinateStatus("invalid");
+        return;
+      }
+
+      const currentTransformation = isWholeComposite
+        ? wholeCompositeTransformation
+        : editableTransformation;
+      if (
+        currentTransformation &&
+        sameCoordinateValue(values.latitude, currentTransformation.latitude) &&
+        sameCoordinateValue(
+          values.longitude,
+          currentTransformation.longitude
+        ) &&
+        sameCoordinateValue(values.height, currentTransformation.height) &&
+        sameCoordinateValue(values.heading, currentTransformation.heading) &&
+        sameCoordinateValue(
+          is2D && !isWholeComposite ? 0 : values.pitch,
+          currentTransformation.pitch
+        ) &&
+        sameCoordinateValue(
+          is2D && !isWholeComposite ? 0 : values.roll,
+          currentTransformation.roll
+        ) &&
+        (values.scale === undefined ||
+          sameCoordinateValue(values.scale, currentTransformation.scale))
+      ) {
+        setCoordinateStatus("applied");
         return;
       }
 
@@ -251,7 +299,7 @@ const RepositionLayerTool: FC<Props> = observer(
       const isSelectedCompositePart =
         item instanceof CompositeCatalogItem && compositeMode === "pieces";
       if (!isSelectedCompositePart) {
-        controllerRef.current?.cancel();
+        controllerRef.current?.save();
       }
       try {
         runInAction(() => {
@@ -316,13 +364,13 @@ const RepositionLayerTool: FC<Props> = observer(
       }
       const transformation = activeEditableItem
         ? {
-            latitude: activeEditableItem.origin.latitude,
-            longitude: activeEditableItem.origin.longitude,
-            height: activeEditableItem.origin.height,
-            heading: activeEditableItem.rotation.heading,
-            pitch: activeEditableItem.rotation.pitch,
-            roll: activeEditableItem.rotation.roll,
-            scale: activeEditableItem.scale
+            latitude: editableLatitude,
+            longitude: editableLongitude,
+            height: editableHeight,
+            heading: editableHeading,
+            pitch: editablePitch,
+            roll: editableRoll,
+            scale: editableScale
           }
         : {
             latitude: wholeCompositeLatitude,
@@ -330,7 +378,8 @@ const RepositionLayerTool: FC<Props> = observer(
             height: wholeCompositeHeight,
             heading: wholeCompositeHeading,
             pitch: wholeCompositePitch,
-            roll: wholeCompositeRoll
+            roll: wholeCompositeRoll,
+            scale: undefined
           };
       if (!transformation) return;
       setCoordinateDraft({
@@ -344,13 +393,13 @@ const RepositionLayerTool: FC<Props> = observer(
       });
     }, [
       activeEditableItem,
-      activeEditableItem?.origin.latitude,
-      activeEditableItem?.origin.longitude,
-      activeEditableItem?.origin.height,
-      activeEditableItem?.rotation.heading,
-      activeEditableItem?.rotation.pitch,
-      activeEditableItem?.rotation.roll,
-      activeEditableItem?.scale,
+      editableLatitude,
+      editableLongitude,
+      editableHeight,
+      editableHeading,
+      editablePitch,
+      editableRoll,
+      editableScale,
       wholeCompositeLatitude,
       wholeCompositeLongitude,
       wholeCompositeHeight,
@@ -457,6 +506,14 @@ const RepositionLayerTool: FC<Props> = observer(
       handlePieceSelected,
       handleWholeTransformationChange
     ]);
+
+    useEffect(() => {
+      if (itemInWorkbench) return;
+      controllerRef.current?.cancel();
+      compositeSessionRef.current = { item };
+      initialOriginPositionRef.current = undefined;
+      viewState.closeTool();
+    }, [item, itemInWorkbench, viewState]);
 
     const showCoordinateEditor =
       activeEditableItem !== undefined ||
@@ -573,7 +630,7 @@ const RepositionLayerTool: FC<Props> = observer(
                   }}
                 />
               </Field>
-              {activeEditableItem?.scale !== undefined && (
+              {editableTransformation?.scale !== undefined && (
                 <Field>
                   <FieldLabel htmlFor="reposition-scale">Scale</FieldLabel>
                   <StyledInput

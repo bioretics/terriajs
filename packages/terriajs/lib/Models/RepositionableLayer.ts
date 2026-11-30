@@ -14,6 +14,7 @@ export interface RepositionableLayerAdapter<
   defaultSnapshot(): TSnapshot;
   preview(modelMatrix: Matrix4): void;
   restore(snapshot: TSnapshot): void;
+  restoreToDefault?(): void;
   originPosition?(): Cartesian3 | undefined;
   activate?(boxDrawing: RepositionableBoxDrawing): void;
   deactivate?(): void;
@@ -123,13 +124,21 @@ export default class RepositionableLayer<
   reset() {
     if (this.finished) return;
     this.finished = true;
-    this.adapter.restore(this.adapter.defaultSnapshot());
+    this.restoreDefault();
     this.dispose();
   }
 
   restoreToDefault() {
     if (this.finished) return;
-    this.adapter.restore(this.adapter.defaultSnapshot());
+    this.restoreDefault();
+  }
+
+  private restoreDefault() {
+    if (this.adapter.restoreToDefault) {
+      this.adapter.restoreToDefault();
+    } else {
+      this.adapter.restore(this.adapter.defaultSnapshot());
+    }
   }
 
   async clampToGround(): Promise<boolean> {

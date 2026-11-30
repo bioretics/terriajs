@@ -102,7 +102,7 @@ function catalogModelMatrixForItem(item: RepositionableItem): Matrix4 {
   );
 }
 
-function transformationSnapshotFromModelMatrix(
+export function transformationSnapshotFromModelMatrix(
   transform: Matrix4
 ): TransformationSnapshot | undefined {
   const position = Matrix4.getTranslation(transform, new Cartesian3());
@@ -387,6 +387,7 @@ export default class Repositionable3DTiles extends RepositionableLayer<
         scale: item.scale
       }),
       defaultSnapshot: () => defaultTransformation(item),
+      restoreToDefault: () => restoreTransformation(item, {}),
       originPosition: () =>
         Matrix4.getTranslation(item.modelMatrix, new Cartesian3()),
       preview: (modelMatrix) => {
