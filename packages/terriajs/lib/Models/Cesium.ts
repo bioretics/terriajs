@@ -16,6 +16,7 @@ import ionCreditLogo from "terriajs-cesium/Source/Assets/Images/ion-credit.png";
 import AssociativeArray from "terriajs-cesium/Source/Core/AssociativeArray";
 import BoundingSphere from "terriajs-cesium/Source/Core/BoundingSphere";
 import Cartesian2 from "terriajs-cesium/Source/Core/Cartesian2";
+import Tween from "@tweenjs/tween.js";
 import Cartesian3 from "terriajs-cesium/Source/Core/Cartesian3";
 import Cartographic from "terriajs-cesium/Source/Core/Cartographic";
 import CesiumTerrainProvider from "terriajs-cesium/Source/Core/CesiumTerrainProvider";
@@ -32,9 +33,11 @@ import HeadingPitchRange from "terriajs-cesium/Source/Core/HeadingPitchRange";
 import Ion from "terriajs-cesium/Source/Core/Ion";
 import IonResource from "terriajs-cesium/Source/Core/IonResource";
 import KeyboardEventModifier from "terriajs-cesium/Source/Core/KeyboardEventModifier";
+import IntersectionTests from "terriajs-cesium/Source/Core/IntersectionTests";
 import CesiumMath from "terriajs-cesium/Source/Core/Math";
 import Matrix4 from "terriajs-cesium/Source/Core/Matrix4";
 import PerspectiveFrustum from "terriajs-cesium/Source/Core/PerspectiveFrustum";
+import Ray from "terriajs-cesium/Source/Core/Ray";
 import Rectangle from "terriajs-cesium/Source/Core/Rectangle";
 import sampleTerrain from "terriajs-cesium/Source/Core/sampleTerrain";
 import ScreenSpaceEventHandler from "terriajs-cesium/Source/Core/ScreenSpaceEventHandler";
@@ -836,6 +839,10 @@ export default class Cesium extends GlobeOrMap {
     destroyObject(this);
   }
 
+  get creditLogo(): string {
+    return CreditDisplay.cesiumCredit.html;
+  }
+
   @computed
   get attributions() {
     return this.cesiumDataAttributions;
@@ -1191,6 +1198,68 @@ export default class Cesium extends GlobeOrMap {
 
   notifyRepaintRequired(): void {
     this.pauser.notifyRepaintRequired();
+  }
+
+  /** Moves the camera two thirds of the way to where it's looking */
+  zoomIn(): void {
+    this.zoomTowardFocus(2 / 3);
+  }
+
+  /** Moves the camera out to three times as far from where it's looking */
+  zoomOut(): void {
+    this.zoomTowardFocus(-2);
+  }
+
+  // Moves the camera by `fraction` of the way to where it's looking, over a
+  // fifth of a second, with the user's camera input held while it moves
+  private zoomTowardFocus(fraction: number): void {
+    const scene = this.scene;
+    const camera = scene.camera;
+    const direction = Cartesian3.subtract(
+      this.cameraFocus(),
+      camera.position,
+      new Cartesian3()
+    );
+    const endPosition = Cartesian3.add(
+      camera.position,
+      Cartesian3.multiplyByScalar(direction, fraction, direction),
+      new Cartesian3()
+    );
+    // Each step goes on from where the camera is, not from where it started
+    const startPosition = camera.position;
+    const controller = scene.screenSpaceCameraController;
+    controller.enableInputs = false;
+    const releaseInputs = () => {
+      if (!controller.isDestroyed()) controller.enableInputs = true;
+    };
+
+    scene.tweens.add({
+      duration: 0.2,
+      easingFunction: Tween.Easing.Sinusoidal.InOut,
+      startObject: { time: 0 },
+      stopObject: { time: 1 },
+      update(value: { time: number }) {
+        if (scene.isDestroyed()) return;
+        Cartesian3.lerp(
+          startPosition,
+          endPosition,
+          value.time,
+          camera.position
+        );
+      },
+      complete: releaseInputs,
+      cancel: releaseInputs
+    });
+  }
+
+  // The point on the globe the camera looks at, or the horizon when it looks
+  // past the globe
+  private cameraFocus(): Cartesian3 {
+    const camera = this.scene.camera;
+    const ray = new Ray(camera.positionWC, camera.directionWC);
+    const intersections = IntersectionTests.rayEllipsoid(ray, Ellipsoid.WGS84);
+    if (intersections) return Ray.getPoint(ray, intersections.start);
+    return IntersectionTests.grazingAltitudeLocation(ray, Ellipsoid.WGS84);
   }
 
   _reactToSplitterChanges() {
@@ -2217,11 +2286,11 @@ function zoomToDataSource(
 type FlyToOptions = Parameters<InstanceType<typeof Camera>["flyTo"]>[0];
 
 function flyToPromise(camera: Camera, options: FlyToOptions): Promise<void> {
-  return new Promise((complete, reject) => {
+  return new Promise((complete) => {
     camera.flyTo({
       ...options,
       complete,
-      cancel: () => reject(new Error("Camera flight was cancelled"))
+      cancel: () => complete()
     });
   });
 }
@@ -2235,11 +2304,11 @@ function flyToBoundingSpherePromise(
   boundingSphere: BoundingSphere,
   options: FlyToBoundingSphereOptions
 ): Promise<void> {
-  return new Promise((complete, reject) => {
+  return new Promise((complete) => {
     camera.flyToBoundingSphere(boundingSphere, {
       ...options,
       complete,
-      cancel: () => reject(new Error("Camera flight was cancelled"))
+      cancel: () => complete()
     });
   });
 }
