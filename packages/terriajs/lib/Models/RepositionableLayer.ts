@@ -16,7 +16,7 @@ export interface RepositionableLayerAdapter<
   restore(snapshot: TSnapshot): void;
   restoreToDefault?(): void;
   /** Re-align the editing box after traits are restored to defaults. */
-  syncEditorToRestoredState?(): void;
+  syncEditorToRestoredState?(): void | Promise<void>;
   /** Persist session preview changes before the editor closes on save. */
   commitReposition?(): void;
   originPosition?(): Cartesian3 | undefined;
@@ -56,6 +56,7 @@ export default class RepositionableLayer<
   private finished = false;
   private disposed = false;
   private dataSourceAdded = false;
+  private cancelPendingEditorSync?: () => void;
 
   constructor(
     readonly adapter: RepositionableLayerAdapter<TSnapshot, TItem>,
@@ -82,11 +83,13 @@ export default class RepositionableLayer<
     if (
       !itemMapItems?.some((mapItem) => mapItem === this.boxDrawing.dataSource)
     ) {
-      this.dataSourceAdded = true;
       void this.cesium.dataSources.add(this.boxDrawing.dataSource).then(() => {
-        if (!this.disposed) {
-          this.boxDrawing.dataSource.show = true;
+        if (this.disposed) {
+          void this.cesium.dataSources.remove(this.boxDrawing.dataSource);
+          return;
         }
+        this.dataSourceAdded = true;
+        this.boxDrawing.dataSource.show = true;
       });
     } else {
       this.boxDrawing.dataSource.show = true;
@@ -133,25 +136,40 @@ export default class RepositionableLayer<
     this.dispose();
   }
 
-  restoreToDefault() {
+  async restoreToDefault(): Promise<void> {
     if (this.finished) return;
     this.restoreDefault();
-    const syncEditor = () => {
+    const syncEditor = async () => {
       if (this.disposed || this.finished) return;
-      this.adapter.syncEditorToRestoredState?.();
+      await this.adapter.syncEditorToRestoredState?.();
+      if (this.disposed || this.finished) return;
       this.boxDrawing.setOriginMarkerPosition(this.adapter.originPosition?.());
     };
-    if (this.adapter.syncEditorToRestoredState) {
+    if (!this.adapter.syncEditorToRestoredState) {
+      await syncEditor();
+      return;
+    }
+
+    await new Promise<void>((resolve, reject) => {
       const { scene } = this.cesium;
+      let completed = false;
+      const finish = (error?: unknown) => {
+        if (completed) return;
+        completed = true;
+        scene.postRender.removeEventListener(onPostRender);
+        this.cancelPendingEditorSync = undefined;
+        if (error === undefined) resolve();
+        else reject(error);
+      };
       const onPostRender = () => {
         scene.postRender.removeEventListener(onPostRender);
-        syncEditor();
+        this.cancelPendingEditorSync = undefined;
+        void syncEditor().then(() => finish(), finish);
       };
+      this.cancelPendingEditorSync = () => finish();
       scene.postRender.addEventListener(onPostRender);
       scene.requestRender();
-    } else {
-      syncEditor();
-    }
+    });
   }
 
   private restoreDefault() {
@@ -178,7 +196,9 @@ export default class RepositionableLayer<
     ).stopInteractions();
     this.boxDrawing.dataSource.show = false;
     this.adapter.deactivate?.();
+    this.cancelPendingEditorSync?.();
     if (this.dataSourceAdded) {
+      this.dataSourceAdded = false;
       void this.cesium.dataSources.remove(this.boxDrawing.dataSource);
     }
     this.cesium.isFeaturePickingPaused = this.previousFeaturePickingPaused;
