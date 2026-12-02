@@ -250,8 +250,8 @@ export default class Leaflet extends GlobeOrMap {
     this._initProgressEvent();
   }
 
-  get attributionPrefix() {
-    return this._attributionControl.prefix;
+  get creditLogo(): string | undefined {
+    return this._attributionControl.prefix || undefined;
   }
 
   @computed
@@ -633,6 +633,14 @@ export default class Leaflet extends GlobeOrMap {
 
   notifyRepaintRequired(): void {
     // No action necessary.
+  }
+
+  zoomIn(): void {
+    this.map.zoomIn(1);
+  }
+
+  zoomOut(): void {
+    this.map.zoomOut(1);
   }
 
   pickFromLocation(

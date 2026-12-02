@@ -278,6 +278,7 @@
     "btnTitle": "Advanced toolbox"
   },
   "settingPanel": {
+    "displaySettings": "Display settings",
     "viewerModeLabels": {
       "CesiumTerrain": "3D Terrain",
       "CesiumEllipsoid": "3D Smooth",
@@ -2631,5 +2632,9 @@
   "keyboardControls": {
     "toolButtonTitle": "Keyboard navigation",
     "header": "Keyboard map controls"
+  },
+  "menuBar": {
+    "lightTheme": "Light",
+    "darkTheme": "Dark"
   }
 }

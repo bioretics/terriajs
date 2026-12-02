@@ -12,9 +12,12 @@ import Cartesian2 from "terriajs-cesium/Source/Core/Cartesian2";
 import Cartesian3 from "terriajs-cesium/Source/Core/Cartesian3";
 import CesiumTerrainProvider from "terriajs-cesium/Source/Core/CesiumTerrainProvider";
 import Color from "terriajs-cesium/Source/Core/Color";
+import Ellipsoid from "terriajs-cesium/Source/Core/Ellipsoid";
 import EllipsoidTerrainProvider from "terriajs-cesium/Source/Core/EllipsoidTerrainProvider";
+import IntersectionTests from "terriajs-cesium/Source/Core/IntersectionTests";
 import JulianDate from "terriajs-cesium/Source/Core/JulianDate";
 import CesiumMath from "terriajs-cesium/Source/Core/Math";
+import Ray from "terriajs-cesium/Source/Core/Ray";
 import Rectangle from "terriajs-cesium/Source/Core/Rectangle";
 import CzmlDataSource from "terriajs-cesium/Source/DataSources/CzmlDataSource";
 import Cesium3DTileset from "terriajs-cesium/Source/Scene/Cesium3DTileset";
@@ -31,6 +34,7 @@ import CesiumTerrainCatalogItem from "../../lib/Models/Catalog/CatalogItems/Cesi
 import GeoJsonCatalogItem from "../../lib/Models/Catalog/CatalogItems/GeoJsonCatalogItem";
 import CatalogMemberFactory from "../../lib/Models/Catalog/CatalogMemberFactory";
 import WebMapServiceCatalogItem from "../../lib/Models/Catalog/Ows/WebMapServiceCatalogItem";
+import CreditDisplay from "terriajs-cesium/Source/Scene/CreditDisplay";
 import Cesium from "../../lib/Models/Cesium";
 import CommonStrata from "../../lib/Models/Definition/CommonStrata";
 import CreateModel from "../../lib/Models/Definition/CreateModel";
@@ -148,6 +152,62 @@ describeIfSupported("Cesium Model", function () {
     expect(terriaProgressEvt.calls.mostRecent().args).toEqual([2, 2]);
   });
 
+  it("gives Cesium's logo as its credit", function () {
+    expect(cesium.creditLogo).toBe(CreditDisplay.cesiumCredit.html);
+  });
+
+  describe("zoomIn and zoomOut", function () {
+    // Where the camera looks: the point on the globe in its view direction
+    const focus = (): Cartesian3 => {
+      const camera = cesium.scene.camera;
+      const ray = new Ray(camera.positionWC, camera.directionWC);
+      const hit = IntersectionTests.rayEllipsoid(ray, Ellipsoid.WGS84);
+      return Ray.getPoint(ray, hit.start);
+    };
+
+    // Runs the camera's flight to its end at once
+    const flyToEnd = () => {
+      const add = spyOn(cesium.scene.tweens, "add").and.callThrough();
+      return () => {
+        const options = add.calls.mostRecent().args[0];
+        options.update?.({ time: 1 });
+        options.complete?.();
+      };
+    };
+
+    it("move the camera two thirds of the way to where it looks", function () {
+      const distance = Cartesian3.distance(
+        cesium.scene.camera.position,
+        focus()
+      );
+      const end = flyToEnd();
+
+      cesium.zoomIn();
+      expect(cesium.scene.screenSpaceCameraController.enableInputs).toBe(false);
+      end();
+
+      expect(
+        Cartesian3.distance(cesium.scene.camera.position, focus())
+      ).toBeCloseTo(distance / 3, -1);
+      expect(cesium.scene.screenSpaceCameraController.enableInputs).toBe(true);
+    });
+
+    it("move the camera out to three times as far from where it looks", function () {
+      const distance = Cartesian3.distance(
+        cesium.scene.camera.position,
+        focus()
+      );
+      const end = flyToEnd();
+
+      cesium.zoomOut();
+      end();
+
+      expect(
+        Cartesian3.distance(cesium.scene.camera.position, focus())
+      ).toBeCloseTo(distance * 3, -1);
+    });
+  });
+
   describe("zoomTo", function () {
     let initialCameraPosition: Cartesian3;
 
@@ -161,6 +221,19 @@ describeIfSupported("Cesium Model", function () {
       expect(initialCameraPosition.equals(cesium.scene.camera.position)).toBe(
         false
       );
+    });
+
+    it("resolves when a newer zoom cancels the flight", async function () {
+      const first = cesium.zoomTo(
+        new CameraView(Rectangle.fromDegrees(10, 10, 20, 20)),
+        3
+      );
+      const second = cesium.zoomTo(
+        new CameraView(Rectangle.fromDegrees(30, 30, 40, 40)),
+        0
+      );
+      await expectAsync(first).toBeResolved();
+      await expectAsync(second).toBeResolved();
     });
 
     describe("if the target is a TimeVarying item", function () {
