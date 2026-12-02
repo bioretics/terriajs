@@ -414,14 +414,12 @@ export default class Repositionable3DTiles extends RepositionableLayer<
     item: RepositionableItem,
     cesium: Cesium
   ): Repositionable3DTiles | undefined {
-    if (item.isLoadingMapItems) return;
+    if (!item.getRepositioningReadiness().ready) return;
 
     const mapItem = item.mapItems.find(
       (candidate) => candidate instanceof Cesium3DTileset
     );
-    if (!(mapItem instanceof Cesium3DTileset) || mapItem.isDestroyed()) {
-      return;
-    }
+    if (!(mapItem instanceof Cesium3DTileset)) return;
     const tileset = mapItem;
 
     const controller = new Repositionable3DTiles(item, cesium, tileset);

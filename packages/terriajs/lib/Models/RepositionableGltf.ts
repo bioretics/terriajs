@@ -262,21 +262,7 @@ export default class RepositionableGltf extends RepositionableLayer<
     item: RepositionableItem,
     cesium: Cesium
   ): RepositionableGltf | undefined {
-    if (item.isLoadingMapItems) return;
-
-    const { latitude, longitude, height } = item.origin;
-    if (
-      latitude === undefined ||
-      longitude === undefined ||
-      height === undefined
-    ) {
-      return;
-    }
-
-    const hasMapItem = item.mapItems.some(
-      (mapItem) => mapItem.entities.values.length > 0
-    );
-    if (!hasMapItem) return;
+    if (!item.getRepositioningReadiness().ready) return;
 
     return new RepositionableGltf(item, cesium);
   }

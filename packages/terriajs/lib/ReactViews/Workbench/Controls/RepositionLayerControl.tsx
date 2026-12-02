@@ -1,5 +1,6 @@
 import { observer } from "mobx-react";
 import { FC } from "react";
+import { useTranslation } from "react-i18next";
 import RepositionableMixin from "../../../ModelMixins/RepositionableMixin";
 import Cesium from "../../../Models/Cesium";
 import { BaseModel } from "../../../Models/Definition/Model";
@@ -13,6 +14,7 @@ interface Props {
 }
 
 const RepositionLayerControl: FC<Props> = observer(({ item, viewState }) => {
+  const { t } = useTranslation();
   if (
     !RepositionableMixin.isMixedInto(item) ||
     item.isRepositionable !== true ||
@@ -23,14 +25,23 @@ const RepositionLayerControl: FC<Props> = observer(({ item, viewState }) => {
   }
 
   const cesium = viewState.terria.currentViewer;
-  if (item.isLoadingMapItems) return null;
-
-  if (item.mapItems.length === 0) return null;
+  const readiness = item.getRepositioningReadiness();
+  const readinessMessage = readiness.ready
+    ? undefined
+    : t(($) => $.workbench.repositionReadiness[readiness.reason]);
 
   return (
     <StyledButton
       fullWidth
-      onClick={() =>
+      disabled={!readiness.ready}
+      title={readinessMessage}
+      aria-label={
+        readinessMessage
+          ? `${t(($) => $.workbench.repositionLayer)}: ${readinessMessage}`
+          : t(($) => $.workbench.repositionLayer)
+      }
+      onClick={() => {
+        if (!readiness.ready) return;
         viewState.openTool({
           toolName: "Reposition layer",
           getToolComponent: () =>
@@ -38,10 +49,10 @@ const RepositionLayerControl: FC<Props> = observer(({ item, viewState }) => {
               (module) => module.default
             ),
           params: { item, cesium, viewState }
-        })
-      }
+        });
+      }}
     >
-      Reposition
+      {t(($) => $.workbench.repositionLayer)}
     </StyledButton>
   );
 });

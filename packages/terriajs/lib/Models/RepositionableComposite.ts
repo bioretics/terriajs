@@ -1,4 +1,7 @@
-import Cesium3dTilesMixin from "../ModelMixins/Cesium3dTilesMixin";
+import Cesium3dTilesMixin, {
+  ObservableCesium3DTileset
+} from "../ModelMixins/Cesium3dTilesMixin";
+import { isReadyTileset } from "../ModelMixins/RepositionableMixin";
 import CompositeCatalogItem from "./Catalog/CatalogItems/CompositeCatalogItem";
 import Cesium from "./Cesium";
 import Repositionable3DTiles, {
@@ -25,6 +28,27 @@ import RepositionableLayer, {
 } from "./RepositionableLayer";
 
 type RepositionableItem = Cesium3dTilesMixin.Instance;
+
+function getMemberTilesets(member: RepositionableItem): Cesium3DTileset[] {
+  return member.mapItems.filter(
+    (mapItem): mapItem is ObservableCesium3DTileset => isReadyTileset(mapItem)
+  );
+}
+
+function buildAggregateTransform(tilesets: Cesium3DTileset[]) {
+  const aggregate = BoundingSphere.fromBoundingSpheres(
+    tilesets.map((tileset) => tileset.boundingSphere)
+  );
+  const radius = Math.max(aggregate.radius, 1);
+  return {
+    center: Cartesian3.clone(aggregate.center),
+    editorTransform: Matrix4.fromTranslationQuaternionRotationScale(
+      aggregate.center,
+      Quaternion.IDENTITY,
+      new Cartesian3(radius, radius, radius)
+    )
+  };
+}
 
 export interface RepositionableCompositeSnapshot {
   item: RepositionableItem;
@@ -134,26 +158,16 @@ export default class RepositionableComposite {
       initialOriginPosition?: Cartesian3;
     }
   ): RepositionableComposite | undefined {
-    if (item.isLoadingMapItems) return;
+    if (!item.getRepositioningReadiness().ready) return;
 
-    const memberItems = item.memberModels.filter(
-      Cesium3dTilesMixin.isMixedInto
+    const memberItems = item.repositionableMembers.filter(
+      (member) => member.getRepositioningReadiness().ready
     );
-    if (memberItems.length === 0) return;
-
-    const tilesets: Cesium3DTileset[] = [];
-    memberItems.forEach((member) => {
-      member.mapItems.forEach((mapItem) => {
-        if (mapItem instanceof Cesium3DTileset && !mapItem.isDestroyed()) {
-          tilesets.push(mapItem);
-        }
-      });
-    });
+    const tilesets = memberItems.flatMap(getMemberTilesets);
     if (tilesets.length === 0) return;
 
-    const aggregateCenter = BoundingSphere.fromBoundingSpheres(
-      tilesets.map((tileset) => tileset.boundingSphere)
-    ).center;
+    const initialAggregate = buildAggregateTransform(tilesets);
+    let aggregateCenter = initialAggregate.center;
     const initialCompositeOriginPosition =
       callbacks?.initialOriginPosition ?? Cartesian3.clone(aggregateCenter);
     if (mode === "pieces") {
@@ -170,20 +184,10 @@ export default class RepositionableComposite {
       );
     }
 
-    const aggregateRadius = Math.max(
-      ...tilesets.map(
-        (tileset) =>
-          Cartesian3.distance(aggregateCenter, tileset.boundingSphere.center) +
-          tileset.boundingSphere.radius
-      ),
-      1
+    const boxDrawing = createRepositionableBoxDrawing(
+      cesium,
+      initialAggregate.editorTransform
     );
-    const editorTransform = Matrix4.fromTranslationQuaternionRotationScale(
-      aggregateCenter,
-      Quaternion.IDENTITY,
-      new Cartesian3(aggregateRadius, aggregateRadius, aggregateRadius)
-    );
-    const boxDrawing = createRepositionableBoxDrawing(cesium, editorTransform);
     boxDrawing.enableRotation = true;
 
     const initialItemMatrices = new Map(
@@ -191,6 +195,17 @@ export default class RepositionableComposite {
         (member) => [member, Matrix4.clone(member.modelMatrix)] as const
       )
     );
+    const refreshEditorToRestoredState = () => {
+      const currentTilesets = memberItems.flatMap(getMemberTilesets);
+      if (currentTilesets.length === 0) return;
+      const next = buildAggregateTransform(currentTilesets);
+      aggregateCenter = next.center;
+      memberItems.forEach((member) => {
+        initialItemMatrices.set(member, Matrix4.clone(member.modelMatrix));
+      });
+      boxDrawing.setTransform(next.editorTransform);
+      callbacks?.onWholeTransformationChange?.();
+    };
     const adapter: RepositionableLayerAdapter<
       RepositionableCompositeSnapshot[],
       CompositeCatalogItem
@@ -217,6 +232,7 @@ export default class RepositionableComposite {
       restoreToDefault: () => {
         memberItems.forEach((member) => restoreTransformation(member, {}));
       },
+      syncEditorToRestoredState: refreshEditorToRestoredState,
       originPosition: () =>
         Matrix4.getTranslation(boxDrawing.getTransform(), new Cartesian3()),
       activate: (drawing) => {
@@ -361,9 +377,13 @@ export default class RepositionableComposite {
 
   restoreToDefault() {
     if (this.wholeController) {
-      this.wholeController.restoreToDefault();
+      return this.wholeController.restoreToDefault();
     } else {
+      this.activePieceController?.cancel();
+      this.activePieceController = undefined;
       this.restoreMemberDefaults();
+      this.beginPieceSelection();
+      return Promise.resolve();
     }
   }
 

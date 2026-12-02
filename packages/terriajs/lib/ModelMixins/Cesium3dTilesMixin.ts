@@ -52,7 +52,10 @@ import ClippingMixin from "./ClippingMixin";
 import GlobeClippingMixin from "./GlobeClippingMixin";
 import MappableMixin from "./MappableMixin";
 import ShadowMixin from "./ShadowMixin";
-import RepositionableMixin from "./RepositionableMixin";
+import RepositionableMixin, {
+  isReadyTileset,
+  RepositionReadiness
+} from "./RepositionableMixin";
 
 interface Cesium3DTilesCatalogItemIface extends InstanceType<
   ReturnType<typeof Cesium3dTilesMixin>
@@ -312,6 +315,13 @@ function Cesium3dTilesMixin<T extends AbstractConstructor<BaseType>>(Base: T) {
           this.originalRootTransform
         );
       return modelMatrixFromTraits;
+    }
+
+    getRepositioningReadiness(): RepositionReadiness {
+      if (this.isLoadingMapItems) return { ready: false, reason: "loading" };
+      return isReadyTileset(this.tileset)
+        ? { ready: true }
+        : { ready: false, reason: "missingMapItem" };
     }
 
     @computed

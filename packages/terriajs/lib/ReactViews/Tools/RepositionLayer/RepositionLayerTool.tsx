@@ -1,8 +1,11 @@
 import { action } from "mobx";
 import { observer } from "mobx-react";
 import { FC, useCallback, useEffect, useRef, useState } from "react";
+import { useTranslation } from "react-i18next";
 import styled from "styled-components";
 import Cartesian3 from "terriajs-cesium/Source/Core/Cartesian3";
+import Cartographic from "terriajs-cesium/Source/Core/Cartographic";
+import CesiumMath from "terriajs-cesium/Source/Core/Math";
 import { runInAction } from "mobx";
 import Cesium3dTilesMixin from "../../../ModelMixins/Cesium3dTilesMixin";
 import GltfMixin from "../../../ModelMixins/GltfMixin";
@@ -35,6 +38,8 @@ import {
 import CommonStrata from "../../../Models/Definition/CommonStrata";
 import updateModelFromJson from "../../../Models/Definition/updateModelFromJson";
 import { StyledInput } from "../../../Styled/Input";
+import TerriaError from "../../../Core/TerriaError";
+import { getRepositionableLayerReadiness } from "../../../ModelMixins/RepositionableMixin";
 
 type EditableTransformationItem = BaseModel & {
   origin: BaseModel & {
@@ -87,6 +92,30 @@ function getEditableTransformation(item: EditableTransformationItem) {
     };
   }
 
+  if (item instanceof I3SCatalogItem) {
+    const center = item.boundingSphere?.center;
+    const cartographic = center
+      ? Cartographic.fromCartesian(center)
+      : undefined;
+    return {
+      latitude:
+        item.origin.latitude ??
+        (cartographic
+          ? CesiumMath.toDegrees(cartographic.latitude)
+          : undefined),
+      longitude:
+        item.origin.longitude ??
+        (cartographic
+          ? CesiumMath.toDegrees(cartographic.longitude)
+          : undefined),
+      height: item.origin.height ?? cartographic?.height,
+      heading: item.rotation.heading ?? 0,
+      pitch: item.rotation.pitch ?? 0,
+      roll: item.rotation.roll ?? 0,
+      scale: item.scale ?? 1
+    };
+  }
+
   return {
     latitude: item.origin.latitude,
     longitude: item.origin.longitude,
@@ -108,7 +137,7 @@ interface RepositionController {
   save(): void;
   cancel(): void;
   reset(): void;
-  restoreToDefault?(): void;
+  restoreToDefault?(): void | Promise<void>;
   clampToGround?(): Promise<boolean>;
   getWholeTransformation?(): TransformationSnapshot | undefined;
   setWholeTransformation?(transformation: TransformationSnapshot): void;
@@ -120,6 +149,7 @@ interface RepositionController {
 
 const RepositionLayerTool: FC<Props> = observer(
   ({ viewState, item, cesium }) => {
+    const { t } = useTranslation();
     const [compositeMode, setCompositeMode] = useState<"whole" | "pieces">(
       "whole"
     );
@@ -197,13 +227,22 @@ const RepositionLayerTool: FC<Props> = observer(
       } else {
         controllerRef.current?.cancel();
       }
+      // The effect cleanup cancels an active controller. Clear the ref after
+      // explicitly saving/canceling so cleanup cannot roll a saved composite
+      // pieces session back to its opening snapshots.
+      controllerRef.current = undefined;
       compositeSessionRef.current = { item };
       initialOriginPositionRef.current = undefined;
       viewState.closeTool();
     });
 
-    const reset = action(() => {
-      controllerRef.current?.restoreToDefault?.();
+    const reset = action(async () => {
+      try {
+        await controllerRef.current?.restoreToDefault?.();
+      } catch (error) {
+        viewState.terria.raiseErrorToUser(error);
+        return;
+      }
       setCoordinateStatus("idle");
       setClampStatus("idle");
       setSelectedCompositePart(undefined);
@@ -416,13 +455,14 @@ const RepositionLayerTool: FC<Props> = observer(
       }
 
       let controller: RepositionController | undefined;
-      if (Cesium3dTilesMixin.isMixedInto(item)) {
+      let readiness = getRepositionableLayerReadiness(item);
+      if (readiness.ready && Cesium3dTilesMixin.isMixedInto(item)) {
         controller = Repositionable3DTiles.create(item, cesium);
-      } else if (GltfMixin.isMixedInto(item)) {
+      } else if (readiness.ready && GltfMixin.isMixedInto(item)) {
         controller = RepositionableGltf.create(item, cesium);
-      } else if (item instanceof I3SCatalogItem) {
+      } else if (readiness.ready && item instanceof I3SCatalogItem) {
         controller = RepositionableI3S.create(item, cesium);
-      } else if (item instanceof CompositeCatalogItem) {
+      } else if (readiness.ready && item instanceof CompositeCatalogItem) {
         if (compositeSessionRef.current.item !== item) {
           compositeSessionRef.current = { item };
         }
@@ -445,6 +485,20 @@ const RepositionLayerTool: FC<Props> = observer(
           compositeSessionRef.current.snapshots =
             controller.getInitialSnapshots();
         }
+      }
+
+      if (!controller) {
+        readiness = readiness.ready
+          ? getRepositionableLayerReadiness(item)
+          : readiness;
+        const reason = readiness.ready ? "missingMapItem" : readiness.reason;
+        viewState.terria.raiseErrorToUser(
+          new TerriaError({
+            sender: item,
+            title: t(($) => $.workbench.repositionLayer),
+            message: t(($) => $.workbench.repositionReadiness[reason])
+          })
+        );
       }
 
       controllerRef.current = controller;
@@ -497,7 +551,8 @@ const RepositionLayerTool: FC<Props> = observer(
       compositeMode,
       controllerGeneration,
       handlePieceSelected,
-      handleWholeTransformationChange
+      handleWholeTransformationChange,
+      t
     ]);
 
     useEffect(() => {
@@ -525,8 +580,7 @@ const RepositionLayerTool: FC<Props> = observer(
           Drag the box to move or rotate the layer. Press Escape to cancel.
         </Text>
         {item instanceof CompositeCatalogItem &&
-          item.memberModels.filter(Cesium3dTilesMixin.isMixedInto).length >
-            1 && (
+          item.repositionableMembers.length > 1 && (
             <ModeControl>
               <Checkbox
                 isSwitch

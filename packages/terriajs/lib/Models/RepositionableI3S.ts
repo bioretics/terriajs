@@ -1,6 +1,7 @@
 import Matrix3 from "terriajs-cesium/Source/Core/Matrix3";
 import Matrix4 from "terriajs-cesium/Source/Core/Matrix4";
 import Cartesian3 from "terriajs-cesium/Source/Core/Cartesian3";
+import HeadingPitchRoll from "terriajs-cesium/Source/Core/HeadingPitchRoll";
 import Quaternion from "terriajs-cesium/Source/Core/Quaternion";
 import Transforms from "terriajs-cesium/Source/Core/Transforms";
 import I3SDataProvider from "terriajs-cesium/Source/Scene/I3SDataProvider";
@@ -26,16 +27,36 @@ interface TransformationSnapshot {
   scale?: number;
 }
 
-function commitMatrixToTraits(item: I3SCatalogItem, matrix: Matrix4) {
-  let position = Matrix4.getTranslation(matrix, new Cartesian3());
-  if (Cartesian3.magnitude(position) < 1) {
-    const center = item.boundingSphere?.center;
-    if (center) {
-      position = Cartesian3.clone(center);
-    }
+export function refreshI3SModelMatrixFromTraits(item: I3SCatalogItem) {
+  const wasEditing = item.isRepositioningEditActive;
+  try {
+    if (wasEditing) item.setRepositioningEditActive(false);
+    // I3SCatalogItem applies the effective origin, rotation, and scale traits
+    // to provider matrices while repositioning is inactive.
+    void item.mapItems;
+  } finally {
+    if (wasEditing) item.setRepositioningEditActive(true);
   }
+}
+
+function editorRotation(item: I3SCatalogItem, center: Cartesian3) {
+  return Transforms.headingPitchRollQuaternion(
+    center,
+    HeadingPitchRoll.fromDegrees(
+      item.rotation.heading ?? 0,
+      item.rotation.pitch ?? 0,
+      item.rotation.roll ?? 0
+    )
+  );
+}
+
+function commitEditorTransformToTraits(
+  item: I3SCatalogItem,
+  editorTransform: Matrix4
+) {
+  const position = Matrix4.getTranslation(editorTransform, new Cartesian3());
   LatLonHeightTraits.setFromCartesian(item.origin, CommonStrata.user, position);
-  const hpr = Transforms.fixedFrameToHeadingPitchRoll(matrix);
+  const hpr = Transforms.fixedFrameToHeadingPitchRoll(editorTransform);
   HeadingPitchRollTraits.setFromHeadingPitchRoll(
     item.rotation,
     CommonStrata.user,
@@ -53,21 +74,33 @@ export default class RepositionableI3S extends RepositionableLayer<
     tilesets: Cesium3DTileset[],
     center: Cartesian3
   ) {
-    const initialEditorCenter = Cartesian3.clone(center);
-    const initialMatrices = tilesets.map((tileset) =>
+    const buildEditorState = (editorCenter: Cartesian3) => {
+      const rotation = editorRotation(item, editorCenter);
+      const radius = Math.max(item.boundingSphere?.radius ?? 1, 1);
+      return {
+        initialEditorCenter: Cartesian3.clone(editorCenter),
+        initialTilesetRotation: rotation,
+        editorTransform: Matrix4.fromTranslationQuaternionRotationScale(
+          editorCenter,
+          rotation,
+          new Cartesian3(radius, radius, radius)
+        )
+      };
+    };
+
+    const sessionStartMatrices = tilesets.map((tileset) =>
       Matrix4.clone(tileset.modelMatrix)
     );
-    const initialTilesetRotation = Quaternion.fromRotationMatrix(
-      Matrix4.getRotation(initialMatrices[0], new Matrix3()),
-      new Quaternion()
+    let previewBaselineMatrices = sessionStartMatrices.map((matrix) =>
+      Matrix4.clone(matrix)
     );
-    const radius = Math.max(item.boundingSphere?.radius ?? 1, 1);
-    const editorTransform = Matrix4.fromTranslationQuaternionRotationScale(
-      center,
-      initialTilesetRotation,
-      new Cartesian3(radius, radius, radius)
+    const initialEditor = buildEditorState(center);
+    let initialEditorCenter = initialEditor.initialEditorCenter;
+    let initialTilesetRotation = initialEditor.initialTilesetRotation;
+    const boxDrawing = createRepositionableBoxDrawing(
+      cesium,
+      initialEditor.editorTransform
     );
-    const boxDrawing = createRepositionableBoxDrawing(cesium, editorTransform);
 
     const restoreTilesetMatrices = (matrices: Matrix4[]) => {
       tilesets.forEach((tileset, index) => {
@@ -99,48 +132,43 @@ export default class RepositionableI3S extends RepositionableLayer<
         new Quaternion()
       );
 
+      const centerOrigin = Matrix4.fromTranslation(
+        Cartesian3.negate(initialEditorCenter, new Cartesian3())
+      );
+      const centerRotation = Matrix4.fromTranslationQuaternionRotationScale(
+        initialEditorCenter,
+        relativeRotation,
+        Cartesian3.ONE
+      );
+      const moveTranslation = Matrix4.fromTranslation(editorMove);
+      const previewTransform = Matrix4.multiply(
+        moveTranslation,
+        Matrix4.multiply(centerRotation, centerOrigin, new Matrix4()),
+        new Matrix4()
+      );
+
       tilesets.forEach((tileset, index) => {
-        const initialMatrix = initialMatrices[index];
-        const translation = Matrix4.getTranslation(
-          initialMatrix,
-          new Cartesian3()
-        );
-        const scale = Matrix4.getScale(initialMatrix, new Cartesian3());
-        const initialRotation = Quaternion.fromRotationMatrix(
-          Matrix4.getRotation(initialMatrix, new Matrix3()),
-          new Quaternion()
-        );
-        const newRotation = Quaternion.multiply(
-          relativeRotation,
-          initialRotation,
-          new Quaternion()
-        );
-        const newTranslation = Cartesian3.add(
-          translation,
-          editorMove,
-          new Cartesian3()
-        );
-        tileset.modelMatrix = Matrix4.fromTranslationQuaternionRotationScale(
-          newTranslation,
-          newRotation,
-          scale
+        tileset.modelMatrix = Matrix4.multiply(
+          previewTransform,
+          previewBaselineMatrices[index],
+          new Matrix4()
         );
       });
+      commitEditorTransformToTraits(item, modelMatrix);
     };
 
     const syncEditorToItem = () => {
+      refreshI3SModelMatrixFromTraits(item);
+
       const nextCenter = item.boundingSphere?.center;
       if (!nextCenter) return;
-      const nextRadius = Math.max(item.boundingSphere?.radius ?? 1, 1);
-      const editor = Matrix4.fromTranslationQuaternionRotationScale(
-        nextCenter,
-        Quaternion.fromRotationMatrix(
-          Matrix4.getRotation(tilesets[0].modelMatrix, new Matrix3()),
-          new Quaternion()
-        ),
-        new Cartesian3(nextRadius, nextRadius, nextRadius)
+      previewBaselineMatrices = tilesets.map((tileset) =>
+        Matrix4.clone(tileset.modelMatrix)
       );
-      boxDrawing.setTransformAndNotify(editor);
+      const next = buildEditorState(nextCenter);
+      initialEditorCenter = next.initialEditorCenter;
+      initialTilesetRotation = next.initialTilesetRotation;
+      boxDrawing.setTransform(next.editorTransform);
     };
 
     const adapter: RepositionableLayerAdapter<
@@ -191,20 +219,21 @@ export default class RepositionableI3S extends RepositionableLayer<
         } else {
           item.setTrait(CommonStrata.user, "scale", undefined);
         }
-        restoreTilesetMatrices(initialMatrices);
+        restoreTilesetMatrices(sessionStartMatrices);
       },
-      activate: () => {
+      activate: (drawing) => {
+        item.repositionBoxDrawing = drawing;
         item.setRepositioningEditActive(true);
       },
       deactivate: () => {
+        item.repositionBoxDrawing = undefined;
         item.setRepositioningEditActive(false);
       },
       commitReposition: () => {
-        commitMatrixToTraits(item, tilesets[0].modelMatrix);
+        commitEditorTransformToTraits(item, boxDrawing.getTransform());
         item.setRepositioningEditActive(false);
       },
       syncEditorToRestoredState: () => {
-        restoreTilesetMatrices(initialMatrices);
         syncEditorToItem();
       }
     };
@@ -217,21 +246,21 @@ export default class RepositionableI3S extends RepositionableLayer<
     item: I3SCatalogItem,
     cesium: Cesium
   ): RepositionableI3S | undefined {
-    if (item.isLoadingMapItems || item.boundingSphere === undefined) return;
+    if (!item.getRepositioningReadiness().ready) return;
 
     const provider = item.mapItems.find(
       (mapItem) => mapItem instanceof I3SDataProvider
     );
-    if (!(provider instanceof I3SDataProvider) || provider.isDestroyed()) {
-      return;
-    }
+    if (!(provider instanceof I3SDataProvider)) return;
 
     const tilesets = provider.layers
       .map((layer) => layer.tileset)
       .filter((tileset): tileset is Cesium3DTileset => tileset !== undefined);
     if (tilesets.length === 0) return;
 
-    const center = item.boundingSphere.center;
+    const boundingSphere = item.boundingSphere;
+    if (!boundingSphere) return;
+    const center = boundingSphere.center;
     return new RepositionableI3S(item, cesium, tilesets, center);
   }
 }

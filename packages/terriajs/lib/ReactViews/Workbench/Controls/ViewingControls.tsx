@@ -547,8 +547,7 @@ const ViewingControls: React.FC<PropsType> = observer((props) => {
       item.isRepositionable === true &&
       viewState.terria.mainViewer.viewerMode === ViewerMode.Cesium &&
       viewState.terria.currentViewer instanceof Cesium &&
-      !item.isLoadingMapItems &&
-      item.mapItems.length > 0;
+      item.getRepositioningReadiness().ready;
 
     const canSplit =
       controls.compare &&

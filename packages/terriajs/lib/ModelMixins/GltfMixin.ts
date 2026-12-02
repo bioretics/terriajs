@@ -27,7 +27,9 @@ import ShadowMixin from "./ShadowMixin";
 import Resource from "terriajs-cesium/Source/Core/Resource";
 import BoundingSphere from "terriajs-cesium/Source/Core/BoundingSphere";
 import { SelectableDimension } from "../Models/SelectableDimensions/SelectableDimensions";
-import RepositionableMixin from "./RepositionableMixin";
+import RepositionableMixin, {
+  RepositionReadiness
+} from "./RepositionableMixin";
 
 type BaseType = Model<GltfTraits>;
 
@@ -339,6 +341,24 @@ function GltfMixin<T extends AbstractConstructor<BaseType>>(Base: T) {
         // The model is still loading or its visualizer is unavailable.
       }
       return estimated;
+    }
+
+    getRepositioningReadiness(): RepositionReadiness {
+      if (this.isLoadingMapItems) return { ready: false, reason: "loading" };
+      const { latitude, longitude, height } = this.origin;
+      if (
+        latitude === undefined ||
+        longitude === undefined ||
+        height === undefined
+      ) {
+        return { ready: false, reason: "missingOrigin" };
+      }
+      const hasMapItem = this.mapItems.some(
+        (mapItem) => mapItem.entities.values.length > 0
+      );
+      return hasMapItem
+        ? { ready: true }
+        : { ready: false, reason: "missingMapItem" };
     }
 
     @computed

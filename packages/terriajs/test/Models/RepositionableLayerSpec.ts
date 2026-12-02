@@ -9,7 +9,9 @@ import RepositionableLayer, {
   RepositionableLayerAdapter
 } from "../../lib/Models/RepositionableLayer";
 import { BaseModel } from "../../lib/Models/Definition/Model";
-import RepositionableMixin from "../../lib/ModelMixins/RepositionableMixin";
+import RepositionableMixin, {
+  getRepositionableLayerReadiness
+} from "../../lib/ModelMixins/RepositionableMixin";
 import Terria from "../../lib/Models/Terria";
 import Cesium3DTilesCatalogItem from "../../lib/Models/Catalog/CatalogItems/Cesium3DTilesCatalogItem";
 import AssImpCatalogItem from "../../lib/Models/Catalog/Gltf/AssImpCatalogItem";
@@ -21,7 +23,6 @@ import {
   createCompositeTransform,
   getCompositeTransformation
 } from "../../lib/Models/RepositionableComposite";
-import { getRepositionableLayerReadiness } from "../../lib/Models/RepositionableLayerReadiness";
 import {
   clearUserRepositionOverrides,
   defaultTransformation,
