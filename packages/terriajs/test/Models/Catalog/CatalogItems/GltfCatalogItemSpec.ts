@@ -1,8 +1,10 @@
+import Cartesian2 from "terriajs-cesium/Source/Core/Cartesian2";
 import JulianDate from "terriajs-cesium/Source/Core/JulianDate";
 import CesiumMath from "terriajs-cesium/Source/Core/Math";
 import Transforms from "terriajs-cesium/Source/Core/Transforms";
 import Entity from "terriajs-cesium/Source/DataSources/Entity";
 import MappableMixin from "../../../../lib/ModelMixins/MappableMixin";
+import FeatureInfoUrlTemplateMixin from "../../../../lib/ModelMixins/FeatureInfoUrlTemplateMixin";
 import GltfCatalogItem from "../../../../lib/Models/Catalog/Gltf/GltfCatalogItem";
 import CommonStrata from "../../../../lib/Models/Definition/CommonStrata";
 import createStratumInstance from "../../../../lib/Models/Definition/createStratumInstance";
@@ -28,6 +30,38 @@ describe("GltfCatalogItem", function () {
     expect(gltf.mapItems[0].entities.values.length).toBe(1);
     expect(gltf.mapItems[0].entities.values[0].polygon).toBeUndefined();
     expect(gltf.mapItems[0].entities.values[0].model).toBeDefined();
+  });
+
+  it("supports feature info picking on the model entity", async function () {
+    expect(FeatureInfoUrlTemplateMixin.isMixedInto(gltf)).toBeTruthy();
+    gltf.setTrait(CommonStrata.user, "featureInfoProperties", {
+      testKey: "testValue",
+      scale: 2
+    });
+    await gltf.loadMapItems();
+    const entity = gltf.mapItems[0]!.entities.values[0];
+    expect(
+      (entity as Entity & { _catalogItem?: GltfCatalogItem })._catalogItem
+    ).toBe(gltf);
+    const feature = await gltf.buildFeatureFromPickResult(
+      Cartesian2.ZERO,
+      entity
+    );
+    expect(feature).toBeDefined();
+    expect(feature?.properties?.testKey?.getValue()).toBe("testValue");
+    expect(feature?.properties?.scale?.getValue()).toBe(2);
+  });
+
+  it("exposes no feature properties when featureInfoProperties is unset", async function () {
+    gltf.setTrait("definition", "url", "test/gltf/Cesium_Air.glb");
+    await gltf.loadMapItems();
+    const entity = gltf.mapItems[0]!.entities.values[0];
+    const feature = await gltf.buildFeatureFromPickResult(
+      Cartesian2.ZERO,
+      entity
+    );
+    expect(feature).toBeDefined();
+    expect(feature?.properties?.propertyNames?.length ?? 0).toBe(0);
   });
 
   describe("orientation", function () {

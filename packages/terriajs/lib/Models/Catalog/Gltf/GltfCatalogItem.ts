@@ -1,4 +1,6 @@
 import { action, computed, observable, makeObservable } from "mobx";
+import FeatureInfoUrlTemplateMixin from "../../../ModelMixins/FeatureInfoUrlTemplateMixin";
+import GltfFeatureInfoMixin from "../../../ModelMixins/GltfFeatureInfoMixin";
 import GltfMixin from "../../../ModelMixins/GltfMixin";
 import UrlMixin from "../../../ModelMixins/UrlMixin";
 import GltfCatalogItemTraits from "../../../Traits/TraitsClasses/GltfCatalogItemTraits";
@@ -9,8 +11,12 @@ import HasLocalData from "../../HasLocalData";
 import CesiumIonMixin from "../../../ModelMixins/CesiumIonMixin";
 
 export default class GltfCatalogItem
-  extends UrlMixin(
-    CesiumIonMixin(GltfMixin(CreateModel(GltfCatalogItemTraits)))
+  extends FeatureInfoUrlTemplateMixin(
+    UrlMixin(
+      CesiumIonMixin(
+        GltfFeatureInfoMixin(GltfMixin(CreateModel(GltfCatalogItemTraits)))
+      )
+    )
   )
   implements HasLocalData
 {

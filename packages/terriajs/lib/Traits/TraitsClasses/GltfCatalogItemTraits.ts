@@ -2,6 +2,9 @@ import { traitClass } from "../Trait";
 import mixTraits from "../mixTraits";
 import AutoRefreshingTraits from "./AutoRefreshingTraits";
 import CesiumIonTraits from "./CesiumIonTraits";
+import FeatureInfoUrlTemplateTraits from "./FeatureInfoTraits";
+import FeaturePickingTraits from "./FeaturePickingTraits";
+import GltfFeatureInfoTraits from "./GltfFeatureInfoTraits";
 import GltfTraits from "./GltfTraits";
 import PlaceEditorTraits from "./PlaceEditorTraits";
 import UrlTraits from "./UrlTraits";
@@ -26,5 +29,8 @@ export default class GltfCatalogItemTraits extends mixTraits(
   AutoRefreshingTraits,
   PlaceEditorTraits,
   GltfTraits,
-  CesiumIonTraits
+  CesiumIonTraits,
+  FeaturePickingTraits,
+  FeatureInfoUrlTemplateTraits,
+  GltfFeatureInfoTraits
 ) {}
