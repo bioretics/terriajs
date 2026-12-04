@@ -36,6 +36,7 @@ import KeyboardEventModifier from "terriajs-cesium/Source/Core/KeyboardEventModi
 import IntersectionTests from "terriajs-cesium/Source/Core/IntersectionTests";
 import CesiumMath from "terriajs-cesium/Source/Core/Math";
 import Matrix4 from "terriajs-cesium/Source/Core/Matrix4";
+import NearFarScalar from "terriajs-cesium/Source/Core/NearFarScalar";
 import PerspectiveFrustum from "terriajs-cesium/Source/Core/PerspectiveFrustum";
 import Ray from "terriajs-cesium/Source/Core/Ray";
 import Rectangle from "terriajs-cesium/Source/Core/Rectangle";
@@ -75,6 +76,7 @@ import {
 } from "../Core/QualityTier";
 import TerriaError from "../Core/TerriaError";
 import waitForDataSourceToLoad from "../Core/waitForDataSourceToLoad";
+import CesiumKeyboardNavigation from "../Map/Cesium/CesiumKeyboardNavigation";
 import CesiumRenderLoopPauser from "../Map/Cesium/CesiumRenderLoopPauser";
 import CesiumSelectionIndicator from "../Map/Cesium/CesiumSelectionIndicator";
 import ProtomapsImageryProvider from "../Map/ImageryProvider/ProtomapsImageryProvider";
@@ -95,7 +97,6 @@ import MappableMixin, {
 import ShadowMixin from "../ModelMixins/ShadowMixin";
 import TileErrorHandlerMixin from "../ModelMixins/TileErrorHandlerMixin";
 import { shadowsDisabledNotificationMessage } from "../ReactViews/Notification/shadowsDisabledNotification";
-import OpacityTraits from "../Traits/TraitsClasses/OpacityTraits";
 import SplitterTraits from "../Traits/TraitsClasses/SplitterTraits";
 import TerriaViewer from "../ViewModels/TerriaViewer";
 import CameraView from "./CameraView";
@@ -108,7 +109,6 @@ import ViewerMode, { setViewerMode } from "./ViewerMode";
 import SceneMode from "terriajs-cesium/Source/Scene/SceneMode";
 import WebMercatorProjection from "terriajs-cesium/Source/Core/WebMercatorProjection";
 import Color from "terriajs-cesium/Source/Core/Color";
-import NearFarScalar from "terriajs-cesium/Source/Core/NearFarScalar";
 
 //import Cesium3DTilesInspector from "terriajs-cesium/Source/Widgets/Cesium3DTilesInspector/Cesium3DTilesInspector";
 
@@ -142,6 +142,7 @@ export default class Cesium extends GlobeOrMap {
   readonly cesiumWidget: CesiumWidget;
   readonly scene: Scene;
   readonly pauser: CesiumRenderLoopPauser;
+  readonly keyboardNavigation: CesiumKeyboardNavigation;
   readonly canShowSplitter = true;
   private readonly _eventHelper: EventHelper;
   private _3dTilesetEventListeners = new Map<
@@ -178,7 +179,7 @@ export default class Cesium extends GlobeOrMap {
   private readonly _disposeWorkbenchMapItemsSubscription: () => void;
   private readonly _disposeTerrainReaction: () => void;
   private readonly _disposeSplitterReaction: () => void;
-  private readonly _disposeBaseMapOpacityReaction: () => void;
+  private readonly _disposeGlobeTranslucencyReaction: () => void;
   private readonly _disposeQualityReaction: () => void;
   private readonly _disposeShowGlobeWhenTerrainReady: () => void;
 
@@ -245,7 +246,11 @@ export default class Cesium extends GlobeOrMap {
       mapProjection: new WebMercatorProjection(),
       shadows: true,
       useBrowserRecommendedResolution: !this.terria.useNativeResolution,
-      targetFrameRate: 30
+      targetFrameRate: 30,
+      // While the globe is opaque, Cesium's depth plane hides anything
+      // below it. By default it rises to the ellipsoid as the camera nears
+      // the ground, hiding tunnels and other underground assets.
+      depthPlaneEllipsoidOffset: GLOBE_DEPTH_PLANE_ELLIPSOID_OFFSET
     };
 
     // Workaround for Firefox bug with WebGL and printing:
@@ -483,6 +488,8 @@ export default class Cesium extends GlobeOrMap {
       }
     });
 
+    this.keyboardNavigation = new CesiumKeyboardNavigation(this);
+
     this._disposeSelectedFeatureSubscription = autorun(() => {
       this._selectFeature();
     });
@@ -543,11 +550,12 @@ export default class Cesium extends GlobeOrMap {
       this.scene.mode = SceneMode.SCENE2D;
     }
 
-    this._disposeBaseMapOpacityReaction = reaction(
-      () => this.baseMapOpacity,
-      () => this.updateSceneOpacitySettings(this.baseMapOpacity),
-      {
-        fireImmediately: true
+    this.updateGlobeTranslucency(this.terria.globeTranslucency);
+    this._disposeGlobeTranslucencyReaction = reaction(
+      () => this.terria.globeTranslucency,
+      (translucency) => {
+        this.updateGlobeTranslucency(translucency);
+        this.notifyRepaintRequired();
       }
     );
   }
@@ -824,6 +832,7 @@ export default class Cesium extends GlobeOrMap {
     }
 
     this.pauser.destroy();
+    this.keyboardNavigation.destroy();
     this.stopObserving();
     this._eventHelper.removeAll();
     this._updateTilesLoadingIndeterminate(false); // reset progress bar loading state to false for any data sources with indeterminate progress e.g. 3DTilesets.
@@ -834,7 +843,7 @@ export default class Cesium extends GlobeOrMap {
 
     this._disposeSelectedFeatureSubscription();
     this._disposeSplitterReaction();
-    this._disposeBaseMapOpacityReaction();
+    this._disposeGlobeTranslucencyReaction();
     this.cesiumWidget.destroy();
     destroyObject(this);
   }
@@ -2056,7 +2065,8 @@ export default class Cesium extends GlobeOrMap {
       );
     }
 
-    layer.alpha = parts.alpha;
+    // Basemaps are always drawn solid; the ground is made see-through by globe translucency
+    layer.alpha = item === this.terriaViewer.baseMap ? 1 : parts.alpha;
     layer.show = parts.show;
     return layer;
   }
@@ -2154,61 +2164,39 @@ export default class Cesium extends GlobeOrMap {
   }
 
   /**
-   * The opacity explicitly configured on the current base map, or `1.0` if
-   * the base map doesn't support opacity or no stratum has set a value.
+   * Make the globe see-through near the camera by `translucency`, fading back
+   * to opaque further away, following Cesium's globe translucency Sandcastle.
+   * At 0 translucency is turned off, so Cesium skips its translucent globe
+   * rendering.
    *
-   * Note this deliberately doesn't use `baseMap.opacity` directly, as
-   * `OpacityTraits.opacity` defaults to `0.8` (a default intended for
-   * workbench overlay layers) rather than `1.0`, which would make the globe
-   * translucent for any base map that supports the trait but never sets it.
+   * See https://sandcastle.cesium.com/?id=globe-translucency
    */
-  @computed
-  private get baseMapOpacity(): number {
-    const baseMap = this.terriaViewer.baseMap;
-    if (
-      baseMap === undefined ||
-      !hasTraits(baseMap, OpacityTraits, "opacity")
-    ) {
-      return 1.0;
-    }
-
-    const explicitOpacity: number | undefined =
-      OpacityTraits.traits.opacity.getValue(baseMap);
-    return explicitOpacity ?? 1.0;
-  }
-
-  /**
-   * Adjust globe rendering settings so that the base map imagery remains
-   * visible (rather than being obscured by the opaque globe) when it is
-   * made translucent.
-   *
-   * See https://community.cesium.com/t/how-to-set-the-transparency-of-imagery-layer-when-turning-on-globe-transparency/26387/3
-   */
-  private updateSceneOpacitySettings(opacityValue: number) {
-    const opacity =
-      opacityValue < 0
-        ? 0
-        : opacityValue > 1 || isNaN(opacityValue)
-          ? 1
-          : opacityValue;
+  private updateGlobeTranslucency(translucency: number) {
+    const alpha = isNaN(translucency)
+      ? 1
+      : 1 - CesiumMath.clamp(translucency, 0, 1);
     const globe = this.scene.globe;
-    if (opacity < 1) {
-      globe.showGroundAtmosphere = false;
-      globe.undergroundColor = Color.BLACK.withAlpha(0);
-      globe.translucency.enabled = true;
-      globe.baseColor = Color.TRANSPARENT;
-    } else {
-      globe.showGroundAtmosphere = true;
-      globe.undergroundColor = Color.BLACK;
-      globe.translucency.enabled = false;
-      globe.baseColor = this.terria.progressiveLoading
-        ? GLOBE_BASE_COLOR
-        : Color.BLUE;
-    }
+    globe.baseColor = this.terria.progressiveLoading
+      ? GLOBE_BASE_COLOR
+      : Color.BLUE;
+    globe.translucency.enabled = alpha < 1;
+    globe.translucency.frontFaceAlphaByDistance = new NearFarScalar(
+      GLOBE_FADE_NEAR_DISTANCE,
+      alpha,
+      GLOBE_FADE_FAR_DISTANCE,
+      1.0
+    );
   }
 }
 
 const boundingSphereScratch = new BoundingSphere();
+
+/** Lowers Cesium's depth plane by twice this, so underground assets down to about 200 m stay visible. */
+const GLOBE_DEPTH_PLANE_ELLIPSOID_OFFSET = -100;
+
+/** Camera distances, in metres, over which the translucent globe fades back to opaque. */
+const GLOBE_FADE_NEAR_DISTANCE = 400.0;
+const GLOBE_FADE_FAR_DISTANCE = 800.0;
 
 /** Shown where the globe has no imagery yet; a dark neutral rather than Cesium's blue. */
 const GLOBE_BASE_COLOR = Color.fromCssColorString("#22364d");
