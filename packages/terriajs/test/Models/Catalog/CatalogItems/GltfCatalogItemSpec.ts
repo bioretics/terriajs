@@ -2,9 +2,11 @@ import JulianDate from "terriajs-cesium/Source/Core/JulianDate";
 import CesiumMath from "terriajs-cesium/Source/Core/Math";
 import Transforms from "terriajs-cesium/Source/Core/Transforms";
 import Entity from "terriajs-cesium/Source/DataSources/Entity";
+import Cesium from "../../../../lib/Models/Cesium";
 import MappableMixin from "../../../../lib/ModelMixins/MappableMixin";
 import GltfCatalogItem from "../../../../lib/Models/Catalog/Gltf/GltfCatalogItem";
 import CommonStrata from "../../../../lib/Models/Definition/CommonStrata";
+import RepositionableGltf from "../../../../lib/Models/RepositionableGltf";
 import createStratumInstance from "../../../../lib/Models/Definition/createStratumInstance";
 import Terria from "../../../../lib/Models/Terria";
 import HeadingPitchRollTraits from "../../../../lib/Traits/TraitsClasses/HeadingPitchRollTraits";
@@ -28,6 +30,12 @@ describe("GltfCatalogItem", function () {
     expect(gltf.mapItems[0].entities.values.length).toBe(1);
     expect(gltf.mapItems[0].entities.values[0].polygon).toBeUndefined();
     expect(gltf.mapItems[0].entities.values[0].model).toBeDefined();
+  });
+
+  it("does not create a reposition controller without a complete origin", async function () {
+    await gltf.loadMapItems();
+
+    expect(RepositionableGltf.create(gltf, {} as Cesium)).toBeUndefined();
   });
 
   describe("orientation", function () {
