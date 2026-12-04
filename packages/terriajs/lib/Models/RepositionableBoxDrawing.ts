@@ -13,7 +13,6 @@ import Cartographic from "terriajs-cesium/Source/Core/Cartographic";
 import Color from "terriajs-cesium/Source/Core/Color";
 import Ellipsoid from "terriajs-cesium/Source/Core/Ellipsoid";
 import EllipsoidTerrainProvider from "terriajs-cesium/Source/Core/EllipsoidTerrainProvider";
-import IntersectionTests from "terriajs-cesium/Source/Core/IntersectionTests";
 import JulianDate from "terriajs-cesium/Source/Core/JulianDate";
 import KeyboardEventModifier from "terriajs-cesium/Source/Core/KeyboardEventModifier";
 import CesiumMath from "terriajs-cesium/Source/Core/Math";
@@ -37,9 +36,22 @@ import PolylineDashMaterialProperty from "terriajs-cesium/Source/DataSources/Pol
 import PositionProperty from "terriajs-cesium/Source/DataSources/PositionProperty";
 import Axis from "terriajs-cesium/Source/Scene/Axis";
 import Scene from "terriajs-cesium/Source/Scene/Scene";
-import isDefined from "../Core/isDefined";
-import { CustomCursorType, getCustomCssCursor } from "./BoxDrawing/cursors";
+import {
+  computeMoveAmount,
+  computeScaleAmount,
+  computeViewRectangle,
+  deriveEllipsoid,
+  intersectRayEllipsoid,
+  pickScenePosition,
+  screenToGlobePosition,
+  setCanvasCursor,
+  setCustomCanvasCursor,
+  setEllipsoidalHeight,
+  setPlaneDimensions
+} from "./BoxDrawing";
 import Cesium from "./Cesium";
+
+export { screenToGlobePosition };
 
 export type ChangeEvent = {
   isFinished: boolean;
@@ -1999,276 +2011,4 @@ export default class RepositionableBoxDrawing {
     });
     return scaleAxis;
   }
-}
-
-const scratchMouseVector2d = new Cartesian2();
-const scratchScreenVector2d = new Cartesian2();
-const scratchScreenNormal2d = new Cartesian2();
-
-/**
- * Computes the amount by which to move a vector proportional to the provided
- * mouse movement.
- *
- * @param position The world position at which move starts
- * @param direction The direction in which to move
- * @param mouseMove The mouse movement
- * @returns moveAmount The amount by which to move the vector
- */
-function computeMoveAmount(
-  scene: Scene,
-  position: Cartesian3,
-  direction: Cartesian3,
-  mouseMove: MouseMove
-): number | undefined {
-  const mouseVector2d = Cartesian2.subtract(
-    mouseMove.endPosition,
-    mouseMove.startPosition,
-    scratchMouseVector2d
-  );
-
-  const screenVector2d = screenProjectVector(
-    scene,
-    position,
-    direction,
-    1,
-    scratchScreenVector2d
-  );
-
-  if (!screenVector2d) {
-    return undefined;
-  }
-
-  const screenNormal2d = Cartesian2.normalize(
-    screenVector2d,
-    scratchScreenNormal2d
-  );
-  const moveAmountPixels = Cartesian2.dot(mouseVector2d, screenNormal2d);
-  const pixelsPerStep = Cartesian2.magnitude(screenVector2d);
-  const moveAmount = moveAmountPixels / pixelsPerStep;
-  return moveAmount;
-}
-
-/**
- * Computes amount by which to scale a vector proportional to the provided mouse movement.
- *
- * @param scene
- * @param position Position in world coordinates where the move starts
- * @param direction Direction of the move vector
- * @param length Length of the move vector
- * @param mouseMove Mouse movement
- * @returns Amount by which to scale the vector and the estimated length in pixels after scaling
- */
-function computeScaleAmount(
-  scene: Scene,
-  position: Cartesian3,
-  direction: Cartesian3,
-  length: number,
-  mouseMove: MouseMove
-) {
-  const mouseVector2d = Cartesian2.subtract(
-    mouseMove.endPosition,
-    mouseMove.startPosition,
-    scratchMouseVector2d
-  );
-
-  // Project the vector of unit length to the screen
-  const screenVector2d = screenProjectVector(
-    scene,
-    position,
-    direction,
-    1,
-    scratchScreenVector2d
-  );
-  if (!screenVector2d) {
-    return undefined;
-  }
-
-  const screenNormal2d = Cartesian2.normalize(
-    screenVector2d,
-    scratchScreenNormal2d
-  );
-
-  const pixelsPerStep = Cartesian2.magnitude(screenVector2d);
-  const moveAmountPixels = Cartesian2.dot(mouseVector2d, screenNormal2d);
-  const moveAmount = moveAmountPixels / pixelsPerStep;
-  const scaleAmount = moveAmount / length;
-  const pixelLengthAfterScaling =
-    pixelsPerStep * length + pixelsPerStep * length * scaleAmount;
-  return { scaleAmount, pixelLengthAfterScaling };
-}
-
-const scratchNearPoint2d = new Cartesian2();
-const scratchFarPoint2d = new Cartesian2();
-const scratchRay = new Ray();
-function screenProjectVector(
-  scene: Scene,
-  position: Cartesian3,
-  direction: Cartesian3,
-  length: number,
-  result: Cartesian2
-): Cartesian2 | undefined {
-  const ray = scratchRay;
-  ray.origin = position;
-  ray.direction = direction;
-  const nearPoint2d = scene.cartesianToCanvasCoordinates(
-    Ray.getPoint(ray, 0),
-    scratchNearPoint2d
-  );
-
-  const farPoint2d = scene.cartesianToCanvasCoordinates(
-    Ray.getPoint(ray, length),
-    scratchFarPoint2d
-  );
-  if (!farPoint2d || !nearPoint2d) {
-    return undefined;
-  }
-  const screenVector2d = Cartesian2.subtract(farPoint2d, nearPoint2d, result);
-  return screenVector2d;
-}
-
-/**
- * Converts given xy screen coordinate to a position on the globe surface.
- *
- * @param scene
- * @param position The xy screen coordinate
- * @param result Cartesian3 object to store the result
- * @returns The result object set to the converted position on the globe surface
-            or undefined if a globe position could not be found.
-*/
-const scratchPickRay = new Ray();
-export function screenToGlobePosition(
-  scene: Scene,
-  position: Cartesian2,
-  result: Cartesian3
-): Cartesian3 | undefined {
-  const pickRay = scene.camera.getPickRay(position, scratchPickRay);
-  if (!isDefined(pickRay)) {
-    return undefined;
-  }
-
-  const globePosition = scene.globe.pick(pickRay, scene, result);
-  return globePosition;
-}
-
-function setPlaneDimensions(
-  boxDimensions: Cartesian3,
-  planeNormalAxis: Axis,
-  planeDimensions: Cartesian2
-) {
-  if (planeNormalAxis === Axis.X) {
-    planeDimensions.x = boxDimensions.y;
-    planeDimensions.y = boxDimensions.z;
-  } else if (planeNormalAxis === Axis.Y) {
-    planeDimensions.x = boxDimensions.x;
-    planeDimensions.y = boxDimensions.z;
-  } else if (planeNormalAxis === Axis.Z) {
-    planeDimensions.x = boxDimensions.x;
-    planeDimensions.y = boxDimensions.y;
-  }
-}
-
-const scratchRadii = new Cartesian3();
-
-/**
- * Derives a new ellipsoid with surface containing the given position.
- *
- * Note that it is not clear whether the resulting shape obtained by adding the
- * height is a true ellipsoid. However, this works out ok for our purpose.
- */
-function deriveEllipsoid(
-  ellipsoid: Ellipsoid,
-  cartographicPosition: Cartographic,
-  result: Ellipsoid
-): Ellipsoid {
-  const height = cartographicPosition.height;
-  const newRadii = ellipsoid.radii.clone(scratchRadii);
-  newRadii.x += height;
-  newRadii.y += height;
-  newRadii.z += height;
-  const derivedEllipsoid = Ellipsoid.fromCartesian3(newRadii, result);
-  return derivedEllipsoid;
-}
-
-/**
- * Returns the nearest point of intersection between the ray and the ellipsoid
- * that lies on the ellipsoid.
- */
-function intersectRayEllipsoid(
-  ray: Ray,
-  ellipsoid: Ellipsoid,
-  result: Cartesian3
-): Cartesian3 | undefined {
-  const interval = IntersectionTests.rayEllipsoid(ray, ellipsoid);
-  if (!interval) {
-    // there is no intersection point
-    return;
-  }
-
-  // start=0 means ray origin is inside the ellipsoid
-  // in which case there is only a single intersection
-  // which is given by stop.
-  // This can happen, for eg, when moving the box while the camera
-  // is below the box.
-  const t = interval.start !== 0 ? interval.start : interval.stop;
-  const intersectionPoint = Ray.getPoint(ray, t, result);
-  return intersectionPoint;
-}
-
-const scratchViewRectangle = new Rectangle();
-function computeViewRectangle(scene: Scene) {
-  return scene.camera.computeViewRectangle(undefined, scratchViewRectangle);
-}
-
-function setCanvasCursor(scene: Scene, cursorType: string) {
-  scene.canvas.style.cursor = cursorType;
-}
-
-/**
- * Set canvas cursor to the custom cursor also applying the rotation on the cursor
- *
- * @param type Custom cursor type
- * @param fallback The standard cusrsor to use as fallback (See https://developer.mozilla.org/en-US/docs/Web/CSS/cursor)
- * @param rotation Then angle in clockwise direction to rotate the custom cursor
- */
-function setCustomCanvasCursor(
-  scene: Scene,
-  type: CustomCursorType,
-  fallback: string,
-  rotation = 0
-) {
-  setCanvasCursor(scene, getCustomCssCursor({ type, fallback, rotation }));
-}
-
-/**
- *  Returns the Cartesian position for the window position.
- */
-function pickScenePosition(
-  scene: Scene,
-  windowPosition: Cartesian2,
-  result: Cartesian3
-): Cartesian3 | undefined {
-  if (!scene.pickPositionSupported) {
-    return undefined;
-  }
-  const savedPickTranslucentDepth = scene.pickTranslucentDepth;
-  scene.pickTranslucentDepth = true;
-  const pickPosition = scene.pickPosition(windowPosition, result);
-  scene.pickTranslucentDepth = savedPickTranslucentDepth;
-  return pickPosition;
-}
-
-const scratchCartographicPos = new Cartographic();
-function setEllipsoidalHeight(
-  position: Cartesian3,
-  height: number | ((currentHeight: number) => number),
-  ellipsoid: Ellipsoid
-) {
-  const cartographicPos = Cartographic.fromCartesian(
-    position,
-    ellipsoid,
-    scratchCartographicPos
-  );
-  cartographicPos.height =
-    typeof height === "function" ? height(cartographicPos.height) : height;
-  Cartographic.toCartesian(cartographicPos, ellipsoid, position);
 }
