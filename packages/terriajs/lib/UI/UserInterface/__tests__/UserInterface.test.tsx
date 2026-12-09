@@ -204,13 +204,18 @@ describe("UserInterface", () => {
     ).toBe(true);
   });
 
-  it("has the map's branding and the data buttons in its side panel", async () => {
+  it("has the map's branding, location search and data buttons in its side panel", async () => {
     const { terria, viewState } = createTerria();
     const screen = await render(
       <UserInterface terria={terria} viewState={viewState} />
     );
 
     const sidePanel = screen.getByRole("complementary");
+    await expect
+      .element(
+        sidePanel.getByRole("combobox", { name: "Search for locations" })
+      )
+      .toBeVisible();
     await expect
       .element(sidePanel.getByRole("button", { name: "Explore data" }))
       .toBeVisible();
@@ -229,6 +234,32 @@ describe("UserInterface", () => {
     await expect
       .element(screen.getByRole("complementary").getByTitle("Version: 8.1.0"))
       .toBeInTheDocument();
+  });
+
+  it("scrolls only the datasets, keeping search and adding data in view", async () => {
+    const { terria, viewState } = createTerria();
+    const screen = await render(
+      <UserInterface terria={terria} viewState={viewState} />
+    );
+    await addDatasets(
+      terria,
+      Array.from({ length: 12 }, (_, i) => `Dataset ${i + 1}`)
+    );
+
+    const panel = screen.getByRole("complementary").element();
+    const datasets = screen.getByRole("grid", { name: "Datasets (12)" });
+    await expect.element(datasets).toBeInTheDocument();
+    // The side panel itself doesn't scroll
+    expect(panel.scrollHeight).toBeLessThanOrEqual(panel.clientHeight);
+    // The datasets do, under their heading
+    const scroller = datasets.element().parentElement!;
+    expect(scroller.scrollHeight).toBeGreaterThan(scroller.clientHeight);
+    await expect
+      .element(screen.getByRole("combobox", { name: "Search for locations" }))
+      .toBeInViewport();
+    await expect
+      .element(screen.getByRole("heading", { name: "Datasets (12)" }))
+      .toBeInViewport();
   });
 
   it("shows an app's own side panel in place of its default", async () => {
