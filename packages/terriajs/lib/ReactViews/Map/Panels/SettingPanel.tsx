@@ -38,7 +38,7 @@ import { useRefForTerria } from "../../Hooks/useRefForTerria";
 import MenuPanel from "../../StandardUserInterface/customizable/MenuPanel";
 import Styles from "./setting-panel.scss";
 import withControlledVisibility from "../../HOCs/withControlledVisibility";
-import BaseMapOpacitySlider from "./BaseMapOpacitySlider";
+import GroundTransparencySlider from "./GroundTransparencySlider";
 
 const sides = {
   left: keyFromSelector(($) => $.settingPanel.terrain.left),
@@ -157,7 +157,7 @@ const SettingPanel: FC = observer(() => {
     }
   );
 
-  const toggleDepthTestAgainstTerrainEnabled = action(
+  const toggleShowUnderground = action(
     (event: ChangeEvent<HTMLInputElement>) => {
       event.stopPropagation();
       terria.depthTestAgainstTerrainEnabled =
@@ -234,13 +234,11 @@ const SettingPanel: FC = observer(() => {
     terria.currentViewer.scene &&
     terria.currentViewer.scene.globe;
 
-  const supportsDepthTestAgainstTerrain = isCesiumWithTerrain;
-  const depthTestAgainstTerrainEnabled =
-    supportsDepthTestAgainstTerrain && terria.depthTestAgainstTerrainEnabled;
-
-  const depthTestAgainstTerrainLabel = depthTestAgainstTerrainEnabled
-    ? t(($) => $.settingPanel.terrain.showUndergroundFeatures)
-    : t(($) => $.settingPanel.terrain.hideUndergroundFeatures);
+  const showUnderground =
+    !!isCesiumWithTerrain && !terria.depthTestAgainstTerrainEnabled;
+  const showUndergroundHelp = t(
+    ($) => $.settingPanel.terrain.showUndergroundHelp
+  );
 
   if (
     terria.configParameters.useCesiumIonTerrain ||
@@ -285,7 +283,6 @@ const SettingPanel: FC = observer(() => {
     getBaseMapStatusMessage(terria.mainViewer.baseMap, t);
 
   return (
-    //@ts-expect-error - not yet ready to tackle tsfying MenuPanel
     <MenuPanel
       theme={dropdownTheme}
       btnRef={settingButtonRef}
@@ -314,6 +311,27 @@ const SettingPanel: FC = observer(() => {
             </SettingsButton>
           ))}
         </FlexGrid>
+        {!!isCesiumWithTerrain && (
+          <>
+            <Spacing bottom={2} />
+            <Checkbox
+              textProps={{ small: true }}
+              id="showUnderground"
+              title={showUndergroundHelp}
+              isChecked={showUnderground}
+              onChange={toggleShowUnderground}
+            >
+              <TextSpan>
+                {t(($) => $.settingPanel.terrain.showUnderground)}
+              </TextSpan>
+            </Checkbox>
+            <Spacing bottom={1} />
+            <Text mini textLightDimmed>
+              {showUndergroundHelp}
+            </Text>
+          </>
+        )}
+        <GroundTransparencySlider />
         {!!supportsSide && (
           <>
             <Spacing bottom={2} />
@@ -335,64 +353,42 @@ const SettingPanel: FC = observer(() => {
                 ))}
               </FlexGrid>
             </Box>
-            {!!supportsDepthTestAgainstTerrain && (
+            {/* Fork (rer3d): globe translucency toggle */}
+            {terria.configParameters.globeTranslucency && (
               <>
                 <Spacing bottom={2} />
                 <Checkbox
                   textProps={{ small: true }}
-                  id="depthTestAgainstTerrain"
-                  title={depthTestAgainstTerrainLabel}
-                  isChecked={depthTestAgainstTerrainEnabled}
-                  onChange={toggleDepthTestAgainstTerrainEnabled}
+                  id="globeTranslucencyEnabled"
+                  title={t(
+                    ($) => $.settingPanel.terrain.globeTranslucencyEnabledTitle
+                  )}
+                  isChecked={terria.globeTranslucencyEnabled}
+                  onChange={toggleGlobeTranslucencyEnabled}
                 >
                   <TextSpan>
-                    {t(($) => $.settingPanel.terrain.hideUnderground)}
+                    {t(($) => $.settingPanel.terrain.globeTranslucencyEnabled)}
                   </TextSpan>
                 </Checkbox>
-                {/* Fork (rer3d): globe translucency toggle */}
-                {terria.configParameters.globeTranslucency && (
-                  <>
-                    <Spacing bottom={2} />
-                    <Checkbox
-                      textProps={{ small: true }}
-                      id="globeTranslucencyEnabled"
-                      title={t(
-                        ($) =>
-                          $.settingPanel.terrain.globeTranslucencyEnabledTitle
-                      )}
-                      isChecked={terria.globeTranslucencyEnabled}
-                      onChange={toggleGlobeTranslucencyEnabled}
-                    >
-                      <TextSpan>
-                        {t(
-                          ($) => $.settingPanel.terrain.globeTranslucencyEnabled
-                        )}
-                      </TextSpan>
-                    </Checkbox>
-                  </>
-                )}
-                {/* Fork (rer3d): collision-detection toggle */}
-                {terria.configParameters.showEnableCollisionControl && (
-                  <>
-                    <Spacing bottom={2} />
-                    <Checkbox
-                      textProps={{ small: true }}
-                      id="enableCollisionDetection"
-                      title={t(
-                        ($) =>
-                          $.settingPanel.terrain.enableCollisionDetectionTitle
-                      )}
-                      isChecked={terria.enableCollisionDetection}
-                      onChange={toggleEnableCollisionDetection}
-                    >
-                      <TextSpan>
-                        {t(
-                          ($) => $.settingPanel.terrain.enableCollisionDetection
-                        )}
-                      </TextSpan>
-                    </Checkbox>
-                  </>
-                )}
+              </>
+            )}
+            {/* Fork (rer3d): collision-detection toggle */}
+            {terria.configParameters.showEnableCollisionControl && (
+              <>
+                <Spacing bottom={2} />
+                <Checkbox
+                  textProps={{ small: true }}
+                  id="enableCollisionDetection"
+                  title={t(
+                    ($) => $.settingPanel.terrain.enableCollisionDetectionTitle
+                  )}
+                  isChecked={terria.enableCollisionDetection}
+                  onChange={toggleEnableCollisionDetection}
+                >
+                  <TextSpan>
+                    {t(($) => $.settingPanel.terrain.enableCollisionDetection)}
+                  </TextSpan>
+                </Checkbox>
               </>
             )}
           </>
@@ -521,7 +517,6 @@ const SettingPanel: FC = observer(() => {
             </Box>
           </>
         )}
-        <BaseMapOpacitySlider />
       </Box>
     </MenuPanel>
   );

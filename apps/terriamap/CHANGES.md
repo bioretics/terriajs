@@ -194,6 +194,7 @@
 #### next release
 
 - Migrate to pnpm
+- Show TerriaJS's experimental new user interface when the config's `experimentalNewUi` parameter is on. Each user interface loads with its own styles only.
 - Upgrade Cesium to 1.145
 - Removed `ckanext-cesiumpreview`, an unmaintained CKAN resource-view plugin from the original NationalMap repository. It was written for Python 2 and CKAN < 2.9, pointed at the retired `nationalmap.nicta.com.au`, and was not used by TerriaMap.
 
@@ -201,6 +202,8 @@
 
 - Upgrade terriajs-server to 5.0.0
 - Upgrade terriajs to 8.13.0
+- **Breaking:** Convert the TerriaMap entry point from `index.js` to `index.ts` and define application-specific client configuration with a Zod schema in `lib/Core/config.ts`. Custom TerriaMap config parameters must be added to `TerriaMapConfigOptions`; unknown or invalid parameters now produce a configuration validation error instead of being silently ignored.
+- Upgrade terriajs-server to 5.0.0-alpha.4
 
 #### 0.4.7
 

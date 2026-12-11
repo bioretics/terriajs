@@ -7,6 +7,8 @@ import URI from "urijs";
 import { USER_ADDED_CATEGORY_ID } from "../../../../../lib/Core/addedByUser";
 import PickedFeatures from "../../../../../lib/Map/PickedFeatures/PickedFeatures";
 import addUserCatalogMember from "../../../../../lib/Models/Catalog/addUserCatalogMember";
+import CatalogMemberFactory from "../../../../../lib/Models/Catalog/CatalogMemberFactory";
+import CompositeCatalogItem from "../../../../../lib/Models/Catalog/CatalogItems/CompositeCatalogItem";
 import GeoJsonCatalogItem from "../../../../../lib/Models/Catalog/CatalogItems/GeoJsonCatalogItem";
 import WebMapServiceCatalogItem from "../../../../../lib/Models/Catalog/Ows/WebMapServiceCatalogItem";
 import CommonStrata from "../../../../../lib/Models/Definition/CommonStrata";
@@ -26,6 +28,7 @@ import {
 } from "../../../../../lib/ReactViews/Map/Panels/SharePanel/BuildShareLink";
 
 import bikeRacksGeoJson from "../../../../../wwwroot/test/GeoJSON/bike_racks.geojson" with { type: "json" };
+import { ConfigStrata } from "../../../../../lib/Models/Config/ConfigStrata";
 
 let terria: Terria;
 let viewState: ViewState;
@@ -152,6 +155,89 @@ describe("BuildShareLink", function () {
       const initSources = flattenInitSources(params.initSources);
 
       expect(initSources.workbench).toContain(model.uniqueId);
+    });
+  });
+
+  describe("a model whose type is registered as optional", function () {
+    let model: BaseModel;
+
+    const sharedModelJson = () =>
+      flattenInitSources(
+        decodeAndParseStartHash(buildShareLink(terria, viewState)).initSources
+      ).models?.[model.uniqueId!];
+
+    beforeEach(function () {
+      model = new WebMapServiceCatalogItem("optional-test", terria);
+      model.setTrait(CommonStrata.user, "opacity", 0.5);
+      terria.addModel(model);
+    });
+
+    afterEach(function () {
+      CatalogMemberFactory.register(
+        WebMapServiceCatalogItem.type,
+        WebMapServiceCatalogItem
+      );
+    });
+
+    it("is saved with isOptionalModel", function () {
+      CatalogMemberFactory.register(
+        WebMapServiceCatalogItem.type,
+        WebMapServiceCatalogItem,
+        { optional: true }
+      );
+
+      expect(sharedModelJson()).toEqual(
+        jasmine.objectContaining({ isOptionalModel: true })
+      );
+    });
+
+    it("is saved without isOptionalModel when not optional", function () {
+      const json = sharedModelJson();
+
+      expect(json).toBeDefined();
+      expect(json?.isOptionalModel).toBeUndefined();
+    });
+  });
+
+  describe("a composite on the workbench", function () {
+    let composite: CompositeCatalogItem;
+
+    const sharedModels = () =>
+      flattenInitSources(
+        decodeAndParseStartHash(buildShareLink(terria, viewState)).initSources
+      ).models ?? {};
+
+    beforeEach(function () {
+      composite = new CompositeCatalogItem("composite", terria);
+      const member = new GeoJsonCatalogItem("member", terria);
+      member.setTrait(CommonStrata.definition, "show", false);
+      terria.addModel(composite);
+      terria.addModel(member);
+      composite.setTrait(CommonStrata.definition, "members", ["member"]);
+    });
+
+    it("saves a member that holds nothing in the user stratum", async function () {
+      await terria.workbench.add(composite);
+
+      expect(sharedModels().member).toEqual({ type: "geojson" });
+    });
+
+    it("leaves such a member out while the composite is off the workbench", function () {
+      expect(sharedModels().member).toBeUndefined();
+    });
+
+    it("lets a later scene undo what an earlier one showed", async function () {
+      await terria.workbench.add(composite);
+      const member = terria.getModelById(GeoJsonCatalogItem, "member")!;
+      const untouched = sharedModels();
+
+      member.setTrait(CommonStrata.user, "show", true);
+      await terria.applyInitData({
+        initData: { stratum: CommonStrata.user, models: untouched },
+        replaceStratum: true
+      });
+
+      expect(member.show).toBe(false);
     });
   });
 
@@ -334,7 +420,11 @@ describe("BuildShareLink", function () {
     it("omits the current camera when the story starts by itself", function () {
       runInAction(() => {
         terria.stories = [story];
-        terria.updateParameters({ storyAutoStart: true });
+        terria.configParameters.setValue(
+          ConfigStrata.user,
+          "storyAutoStart",
+          true
+        );
       });
 
       const initSources = shareInitSources();
@@ -347,9 +437,11 @@ describe("BuildShareLink", function () {
     });
 
     it("includes the current camera when there is no story to start", function () {
-      runInAction(() => {
-        terria.updateParameters({ storyAutoStart: true });
-      });
+      terria.configParameters.setValue(
+        ConfigStrata.user,
+        "storyAutoStart",
+        true
+      );
 
       const initSources = shareInitSources();
 
@@ -360,7 +452,11 @@ describe("BuildShareLink", function () {
     it("includes the current camera when the story is excluded from the share", function () {
       runInAction(() => {
         terria.stories = [story];
-        terria.updateParameters({ storyAutoStart: true });
+        terria.configParameters.setValue(
+          ConfigStrata.user,
+          "storyAutoStart",
+          true
+        );
       });
 
       const initSources = shareInitSources({ includeStories: false });
@@ -448,6 +544,7 @@ describe("BuildShareLink", function () {
       await terria.mainViewer.setBaseMap(testBaseMap);
       terria.terrainSplitDirection = SplitDirection.LEFT;
       terria.depthTestAgainstTerrainEnabled = true;
+      terria.globeTranslucency = 0.4;
 
       const shareLink = buildShareLink(terria, viewState);
       const params = decodeAndParseStartHash(shareLink);
@@ -461,7 +558,8 @@ describe("BuildShareLink", function () {
         alwaysShowTimeline: true,
         baseMapId: "test-basemap",
         terrainSplitDirection: -1,
-        depthTestAgainstTerrainEnabled: true
+        depthTestAgainstTerrainEnabled: true,
+        globeTranslucency: 0.4
       });
     });
   });

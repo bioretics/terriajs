@@ -140,8 +140,10 @@ export default class ImageryProviderLeafletTileLayer extends L.TileLayer {
     };
   }
 
-  _tileOnError(_done: unknown, _tile: unknown, _e: unknown) {
-    // Do nothing, we'll handle tile errors separately.
+  // The error is reported to the imagery provider separately; the tile is only
+  // finished here, as failed, or the layer never finishes loading
+  _tileOnError(done: L.DoneCallback, tile: HTMLElement, e: Error) {
+    done(e, tile);
   }
 
   createTile(coords: L.Coords, done: L.DoneCallback) {
@@ -179,28 +181,30 @@ export default class ImageryProviderLeafletTileLayer extends L.TileLayer {
       }
     };
 
-    L.DomEvent.on(tile, "error", (e) => {
-      const level = (this as any)._getLevelFromZ(coords);
-      const message = i18next.t(($) => $.map.cesium.failedToObtain, {
-        x: coords.x,
-        y: coords.y,
-        level
-      });
-      this._requestImageError = TileProviderError.reportError(
-        this._requestImageError!, // TODO: Cesium type definitions incorrectly forbid undefined
-        this.imageryProvider,
-        this.imageryProvider.errorEvent,
-        message,
-        coords.x,
-        coords.y,
-        level,
-        e as any
-        // TODO: bring terriajs-cesium retry logic to cesium
-        //doRequest
-      );
-    });
+    L.DomEvent.on(tile, "error", (e) => this._reportTileError(coords, e));
 
     return tile;
+  }
+
+  protected _reportTileError(coords: L.Coords, e: unknown) {
+    const level = this._getLevelFromZ(coords);
+    const message = i18next.t(($) => $.map.cesium.failedToObtain, {
+      x: coords.x,
+      y: coords.y,
+      level
+    });
+    this._requestImageError = TileProviderError.reportError(
+      this._requestImageError!, // TODO: Cesium type definitions incorrectly forbid undefined
+      this.imageryProvider,
+      this.imageryProvider.errorEvent,
+      message,
+      coords.x,
+      coords.y,
+      level,
+      e as any
+      // TODO: bring terriajs-cesium retry logic to cesium
+      //doRequest
+    );
   }
 
   getTileUrl(tilePoint: L.Coords): string {

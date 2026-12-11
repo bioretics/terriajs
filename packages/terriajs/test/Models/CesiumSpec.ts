@@ -12,25 +12,34 @@ import Cartesian2 from "terriajs-cesium/Source/Core/Cartesian2";
 import Cartesian3 from "terriajs-cesium/Source/Core/Cartesian3";
 import CesiumTerrainProvider from "terriajs-cesium/Source/Core/CesiumTerrainProvider";
 import Color from "terriajs-cesium/Source/Core/Color";
+import Ellipsoid from "terriajs-cesium/Source/Core/Ellipsoid";
 import EllipsoidTerrainProvider from "terriajs-cesium/Source/Core/EllipsoidTerrainProvider";
+import IntersectionTests from "terriajs-cesium/Source/Core/IntersectionTests";
 import JulianDate from "terriajs-cesium/Source/Core/JulianDate";
 import CesiumMath from "terriajs-cesium/Source/Core/Math";
+import Ray from "terriajs-cesium/Source/Core/Ray";
 import Rectangle from "terriajs-cesium/Source/Core/Rectangle";
 import CzmlDataSource from "terriajs-cesium/Source/DataSources/CzmlDataSource";
 import Cesium3DTileset from "terriajs-cesium/Source/Scene/Cesium3DTileset";
 import PrimitiveCollection from "terriajs-cesium/Source/Scene/PrimitiveCollection";
+import UrlTemplateImageryProvider from "terriajs-cesium/Source/Scene/UrlTemplateImageryProvider";
 import Scene from "terriajs-cesium/Source/Scene/Scene";
 import filterOutUndefined from "../../lib/Core/filterOutUndefined";
+import pollToPromise from "../../lib/Core/pollToPromise";
 import runLater from "../../lib/Core/runLater";
 import supportsWebGL from "../../lib/Core/supportsWebGL";
 import CatalogMemberMixin from "../../lib/ModelMixins/CatalogMemberMixin";
-import MappableMixin, { MapItem } from "../../lib/ModelMixins/MappableMixin";
+import MappableMixin, {
+  ImageryParts,
+  MapItem
+} from "../../lib/ModelMixins/MappableMixin";
 import CameraView from "../../lib/Models/CameraView";
 import Cesium3DTilesCatalogItem from "../../lib/Models/Catalog/CatalogItems/Cesium3DTilesCatalogItem";
 import CesiumTerrainCatalogItem from "../../lib/Models/Catalog/CatalogItems/CesiumTerrainCatalogItem";
 import GeoJsonCatalogItem from "../../lib/Models/Catalog/CatalogItems/GeoJsonCatalogItem";
 import CatalogMemberFactory from "../../lib/Models/Catalog/CatalogMemberFactory";
 import WebMapServiceCatalogItem from "../../lib/Models/Catalog/Ows/WebMapServiceCatalogItem";
+import CreditDisplay from "terriajs-cesium/Source/Scene/CreditDisplay";
 import Cesium from "../../lib/Models/Cesium";
 import CommonStrata from "../../lib/Models/Definition/CommonStrata";
 import CreateModel from "../../lib/Models/Definition/CreateModel";
@@ -42,6 +51,7 @@ import MapInteractionMode, {
 } from "../../lib/Models/MapInteractionMode";
 import Terria from "../../lib/Models/Terria";
 import CatalogMemberTraits from "../../lib/Traits/TraitsClasses/CatalogMemberTraits";
+import { ConfigStrata } from "../../lib/Models/Config/ConfigStrata";
 import MappableTraits, {
   RectangleTraits
 } from "../../lib/Traits/TraitsClasses/MappableTraits";
@@ -147,6 +157,62 @@ describeIfSupported("Cesium Model", function () {
     expect(terriaProgressEvt.calls.mostRecent().args).toEqual([2, 2]);
   });
 
+  it("gives Cesium's logo as its credit", function () {
+    expect(cesium.creditLogo).toBe(CreditDisplay.cesiumCredit.html);
+  });
+
+  describe("zoomIn and zoomOut", function () {
+    // Where the camera looks: the point on the globe in its view direction
+    const focus = (): Cartesian3 => {
+      const camera = cesium.scene.camera;
+      const ray = new Ray(camera.positionWC, camera.directionWC);
+      const hit = IntersectionTests.rayEllipsoid(ray, Ellipsoid.WGS84);
+      return Ray.getPoint(ray, hit.start);
+    };
+
+    // Runs the camera's flight to its end at once
+    const flyToEnd = () => {
+      const add = spyOn(cesium.scene.tweens, "add").and.callThrough();
+      return () => {
+        const options = add.calls.mostRecent().args[0];
+        options.update?.({ time: 1 });
+        options.complete?.();
+      };
+    };
+
+    it("move the camera two thirds of the way to where it looks", function () {
+      const distance = Cartesian3.distance(
+        cesium.scene.camera.position,
+        focus()
+      );
+      const end = flyToEnd();
+
+      cesium.zoomIn();
+      expect(cesium.scene.screenSpaceCameraController.enableInputs).toBe(false);
+      end();
+
+      expect(
+        Cartesian3.distance(cesium.scene.camera.position, focus())
+      ).toBeCloseTo(distance / 3, -1);
+      expect(cesium.scene.screenSpaceCameraController.enableInputs).toBe(true);
+    });
+
+    it("move the camera out to three times as far from where it looks", function () {
+      const distance = Cartesian3.distance(
+        cesium.scene.camera.position,
+        focus()
+      );
+      const end = flyToEnd();
+
+      cesium.zoomOut();
+      end();
+
+      expect(
+        Cartesian3.distance(cesium.scene.camera.position, focus())
+      ).toBeCloseTo(distance * 3, -1);
+    });
+  });
+
   describe("zoomTo", function () {
     let initialCameraPosition: Cartesian3;
 
@@ -160,6 +226,19 @@ describeIfSupported("Cesium Model", function () {
       expect(initialCameraPosition.equals(cesium.scene.camera.position)).toBe(
         false
       );
+    });
+
+    it("resolves when a newer zoom cancels the flight", async function () {
+      const first = cesium.zoomTo(
+        new CameraView(Rectangle.fromDegrees(10, 10, 20, 20)),
+        3
+      );
+      const second = cesium.zoomTo(
+        new CameraView(Rectangle.fromDegrees(30, 30, 40, 40)),
+        0
+      );
+      await expectAsync(first).toBeResolved();
+      await expectAsync(second).toBeResolved();
     });
 
     describe("if the target is a TimeVarying item", function () {
@@ -377,9 +456,11 @@ describeIfSupported("Cesium Model", function () {
 
       describe("with the imageryLayerGuard experimental feature enabled", function () {
         beforeEach(function () {
-          terria.configParameters.nextExperimentalFeatures = {
-            imageryLayerGuard: true
-          };
+          terria.configParameters.update(ConfigStrata.definition, {
+            nextExperimentalFeatures: {
+              imageryLayerGuard: true
+            }
+          });
         });
 
         it("must not destroy draped imagery layers when the tileset is removed from the viewer", async function () {
@@ -428,10 +509,11 @@ describeIfSupported("Cesium Model", function () {
         cesium = new Cesium(terria.mainViewer, container);
         scene = cesium.scene;
         cesium.terriaViewer.viewerOptions.useTerrain = true;
-        terria.configParameters.cesiumTerrainAssetId = 123;
-        terria.configParameters.cesiumTerrainUrl =
-          "https://cesium-terrain.example.com/";
-        terria.configParameters.useCesiumIonTerrain = true;
+        terria.configParameters.update(ConfigStrata.definition, {
+          cesiumTerrainAssetId: 123,
+          cesiumTerrainUrl: "https://cesium-terrain.example.com/",
+          useCesiumIonTerrain: true
+        });
 
         workbenchTerrainItem = upsertModelFromJson(
           CatalogMemberFactory,
@@ -502,7 +584,11 @@ describeIfSupported("Cesium Model", function () {
       runInAction(() => {
         cesium.terriaViewer.viewerOptions.useTerrain = true;
         terria.workbench.removeAll();
-        terria.configParameters.cesiumTerrainAssetId = undefined;
+        terria.configParameters.setValue(
+          ConfigStrata.definition,
+          "cesiumTerrainAssetId",
+          undefined
+        );
       });
 
       await terrainLoadPromise(cesium);
@@ -519,8 +605,16 @@ describeIfSupported("Cesium Model", function () {
       runInAction(() => {
         cesium.terriaViewer.viewerOptions.useTerrain = true;
         terria.workbench.removeAll();
-        terria.configParameters.cesiumTerrainAssetId = undefined;
-        terria.configParameters.cesiumTerrainUrl = undefined;
+        terria.configParameters.setValue(
+          ConfigStrata.definition,
+          "cesiumTerrainAssetId",
+          undefined
+        );
+        terria.configParameters.setValue(
+          ConfigStrata.definition,
+          "cesiumTerrainUrl",
+          undefined
+        );
       });
 
       await terrainLoadPromise(cesium);
@@ -533,9 +627,21 @@ describeIfSupported("Cesium Model", function () {
       runInAction(() => {
         cesium.terriaViewer.viewerOptions.useTerrain = true;
         terria.workbench.removeAll();
-        terria.configParameters.cesiumTerrainAssetId = undefined;
-        terria.configParameters.cesiumTerrainUrl = undefined;
-        terria.configParameters.useCesiumIonTerrain = false;
+        terria.configParameters.setValue(
+          ConfigStrata.definition,
+          "cesiumTerrainAssetId",
+          undefined
+        );
+        terria.configParameters.setValue(
+          ConfigStrata.definition,
+          "cesiumTerrainUrl",
+          undefined
+        );
+        terria.configParameters.setValue(
+          ConfigStrata.definition,
+          "useCesiumIonTerrain",
+          false
+        );
       });
 
       await terrainLoadPromise(cesium);
@@ -573,7 +679,11 @@ describeIfSupported("Cesium Model", function () {
     it("should throw a warning when cesiumIonAccessToken is invalid", async function () {
       runInAction(() => {
         // Set an invalid token for the test
-        terria2.configParameters.cesiumIonAccessToken = "expired_token";
+        terria2.configParameters.setValue(
+          ConfigStrata.definition,
+          "cesiumIonAccessToken",
+          "expired_token"
+        );
       });
       // Instantiate Cesium object with the invalid token
       cesium2 = new Cesium(terriaViewer2, container2);
@@ -595,7 +705,11 @@ describeIfSupported("Cesium Model", function () {
       expect(terriaViewer2.viewerOptions.useTerrain).toBe(true, "1");
       runInAction(() => {
         // Set an invalid token for the test
-        terria2.configParameters.cesiumIonAccessToken = "expired_token";
+        terria2.configParameters.setValue(
+          ConfigStrata.definition,
+          "cesiumIonAccessToken",
+          "expired_token"
+        );
       });
 
       // Instantiate Cesium object with the invalid token
@@ -612,9 +726,17 @@ describeIfSupported("Cesium Model", function () {
     it("should throw a warning when `cesiumIonAccessToken` is invalid and `cesiumTerrainAssetId` is present", async function () {
       runInAction(() => {
         // Set an invalid token for the test
-        terria2.configParameters.cesiumIonAccessToken = "expired_token";
+        terria2.configParameters.setValue(
+          ConfigStrata.definition,
+          "cesiumIonAccessToken",
+          "expired_token"
+        );
         // Set a valid asset id
-        terria2.configParameters.cesiumTerrainAssetId = 480278;
+        terria2.configParameters.setValue(
+          ConfigStrata.definition,
+          "cesiumTerrainAssetId",
+          480278
+        );
       });
       // Instantiate Cesium object with the invalid token and valid asset id
       cesium2 = new Cesium(terriaViewer2, container2);
@@ -641,8 +763,11 @@ describeIfSupported("Cesium Model", function () {
       );
 
       runInAction(() => {
-        terria2.configParameters.cesiumTerrainUrl =
-          "https://storage.googleapis.com/vic-datasets-public/xxxxxxx-xxxx-xxxx-xxxx-xxxxxxx/v1"; // An invalid url
+        terria2.configParameters.setValue(
+          ConfigStrata.definition,
+          "cesiumTerrainUrl",
+          "https://storage.googleapis.com/vic-datasets-public/xxxxxxx-xxxx-xxxx-xxxx-xxxxxxx/v1" // An invalid url
+        );
       });
       // Instantiate Cesium object with the invalid terrain url
       cesium2 = new Cesium(terriaViewer2, container2);
@@ -977,62 +1102,96 @@ describeIfSupported("Cesium Model", function () {
     });
   });
 
-  describe("base map opacity", function () {
-    let baseMap: TestOpacityBaseMapItem;
+  it("puts the depth plane 100 m below the ellipsoid so shallow underground assets stay visible", function () {
+    // Cesium only takes the offset when the scene is created, and keeps it
+    // on a private field.
+    expect((cesium.scene as any)._depthPlane._ellipsoidOffset).toBe(-100);
+  });
 
-    beforeEach(function () {
-      baseMap = new TestOpacityBaseMapItem("test-opacity-basemap", terria);
-    });
+  describe("globe translucency", function () {
+    function fade() {
+      return cesium.scene.globe.translucency.frontFaceAlphaByDistance;
+    }
 
-    it("leaves the globe opaque when there is no base map", function () {
+    function setTranslucency(value: number) {
+      runInAction(() => {
+        terria.globeTranslucency = value;
+      });
+    }
+
+    it("leaves the globe solid by default", function () {
       const globe = cesium.scene.globe;
       expect(globe.translucency.enabled).toBe(false);
-      expect(globe.showGroundAtmosphere).toBe(true);
       expect(globe.baseColor).toEqual(Color.BLUE);
+      expect(fade().near).toBe(400);
+      expect(fade().nearValue).toBe(1);
+      expect(fade().far).toBe(800);
+      expect(fade().farValue).toBe(1);
     });
 
-    it("leaves the globe opaque for a base map that supports opacity but never sets it", async function () {
-      // `OpacityTraits.opacity` defaults to 0.8 (a default meant for
-      // workbench overlay layers), so this guards against that default
-      // leaking into the base map's translucency handling.
-      await terriaViewer.setBaseMap(baseMap);
+    it("fades the globe from see-through near the camera to opaque further away", function () {
+      setTranslucency(0.5);
 
-      const globe = cesium.scene.globe;
-      expect(globe.translucency.enabled).toBe(false);
-      expect(globe.showGroundAtmosphere).toBe(true);
-      expect(globe.baseColor).toEqual(Color.BLUE);
+      expect(cesium.scene.globe.translucency.enabled).toBe(true);
+      expect(fade().nearValue).toBe(0.5);
+      expect(fade().farValue).toBe(1);
     });
 
-    it("makes the globe translucent when the base map's opacity is less than 1", async function () {
-      baseMap.setTrait(CommonStrata.user, "opacity", 0.5);
-      await terriaViewer.setBaseMap(baseMap);
+    it("turns translucency off when set back to 0", function () {
+      setTranslucency(0.5);
+      setTranslucency(0);
 
-      const globe = cesium.scene.globe;
-      expect(globe.translucency.enabled).toBe(true);
-      expect(globe.showGroundAtmosphere).toBe(false);
-      expect(globe.baseColor).toEqual(Color.TRANSPARENT);
-      expect(globe.undergroundColor).toEqual(Color.BLACK.withAlpha(0));
+      expect(fade().nearValue).toBe(1);
+      expect(cesium.scene.globe.translucency.enabled).toBe(false);
     });
 
-    it("restores the opaque globe settings when opacity is set back to 1", async function () {
-      baseMap.setTrait(CommonStrata.user, "opacity", 0.5);
-      await terriaViewer.setBaseMap(baseMap);
-
-      baseMap.setTrait(CommonStrata.user, "opacity", 1);
-
-      const globe = cesium.scene.globe;
-      expect(globe.translucency.enabled).toBe(false);
-      expect(globe.showGroundAtmosphere).toBe(true);
-      expect(globe.baseColor).toEqual(Color.BLUE);
-    });
-
-    it("clamps out-of-range opacity values", async function () {
-      baseMap.setTrait(CommonStrata.user, "opacity", 5);
-      await terriaViewer.setBaseMap(baseMap);
+    it("clamps out-of-range values", function () {
+      setTranslucency(-1);
+      expect(fade().nearValue).toBe(1);
       expect(cesium.scene.globe.translucency.enabled).toBe(false);
 
-      baseMap.setTrait(CommonStrata.user, "opacity", -1);
+      setTranslucency(5);
+      expect(fade().nearValue).toBe(0);
       expect(cesium.scene.globe.translucency.enabled).toBe(true);
+    });
+
+    it("keeps the translucency when the basemap changes", async function () {
+      setTranslucency(0.3);
+      await terriaViewer.setBaseMap(
+        new TestOpacityItem("test-other-basemap", terria)
+      );
+
+      expect(fade().nearValue).toBe(0.7);
+      expect(cesium.scene.globe.translucency.enabled).toBe(true);
+    });
+
+    it("ignores a basemap's opacity", async function () {
+      const baseMap = new TestOpacityItem("test-opacity-basemap", terria);
+      baseMap.setTrait(CommonStrata.user, "opacity", 0.5);
+      await terriaViewer.setBaseMap(baseMap);
+
+      expect(fade().nearValue).toBe(1);
+      expect(cesium.scene.globe.translucency.enabled).toBe(false);
+    });
+
+    it("draws the basemap's imagery at full alpha and leaves other layers' opacity alone", async function () {
+      const baseMap = new TestOpacityItem("test-opacity-basemap", terria);
+      const overlay = new TestOpacityItem("test-opacity-overlay", terria);
+      overlay.setTrait(CommonStrata.user, "opacity", 0.5);
+      baseMap.setTrait(CommonStrata.user, "opacity", 0.5);
+      await terriaViewer.setBaseMap(baseMap);
+      runInAction(() => viewerItems.set([overlay]));
+
+      const layerFor = (item: TestOpacityItem) => {
+        const layers = cesium.scene.imageryLayers;
+        return range(layers.length)
+          .map((i) => layers.get(i))
+          .find((layer) => layer.imageryProvider === item.imageryProvider);
+      };
+      await pollToPromise(() => !!layerFor(baseMap) && !!layerFor(overlay), {});
+
+      expect(layerFor(baseMap)?.alpha).toBe(1);
+      expect(layerFor(overlay)?.alpha).toBe(0.5);
     });
   });
 
@@ -1103,17 +1262,31 @@ describeIfSupported("Cesium Model", function () {
 });
 
 /**
- * Catalog item with an opacity trait, for base map opacity tests.
+ * Imagery catalog item with an opacity trait.
  */
-class TestOpacityBaseMapItem extends MappableMixin(
+class TestOpacityItem extends MappableMixin(
   CatalogMemberMixin(
     CreateModel(mixTraits(CatalogMemberTraits, MappableTraits, OpacityTraits))
   )
 ) {
+  private _imageryProvider: UrlTemplateImageryProvider | undefined;
+
   protected async forceLoadMapItems(): Promise<void> {}
 
+  get imageryProvider(): UrlTemplateImageryProvider {
+    this._imageryProvider ??= new UrlTemplateImageryProvider({
+      url: `${this.uniqueId}/{z}/{x}/{y}.png`
+    });
+    return this._imageryProvider;
+  }
+
   get mapItems(): MapItem[] {
-    return [];
+    return [
+      new ImageryParts({
+        imageryProvider: this.imageryProvider,
+        alpha: this.opacity
+      })
+    ];
   }
 }
 
