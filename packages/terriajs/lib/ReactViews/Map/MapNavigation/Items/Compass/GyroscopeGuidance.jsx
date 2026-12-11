@@ -148,6 +148,7 @@ export function GyroscopeGuidance(props) {
         roundLeft
         buttonRef={controlsMapIcon}
         neverCollapse
+        title={t(($) => $.compass.guidanceBtnTitle)}
         iconElement={() => <Icon glyph={Icon.GLYPHS.questionMark} />}
         onClick={() => setControlPanelOpen(!controlPanelOpen)}
         inverted

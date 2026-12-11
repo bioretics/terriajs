@@ -66,6 +66,7 @@ const CoordsText = (props: ICoordsTextProps) => {
       <Box>
         <Input
           title={props.tooltip}
+          aria-label={props.title}
           className={Styles.shareUrlfield}
           dark
           large
@@ -168,6 +169,7 @@ const SrsSelection = (props: ISrsSelectionProps) => {
           setSrs(conversionList[parseInt(e.target.value, 10)]);
         }}
         title={props.tooltip}
+        aria-label={props.title}
       >
         {conversionList.map((conv, index) => {
           return (

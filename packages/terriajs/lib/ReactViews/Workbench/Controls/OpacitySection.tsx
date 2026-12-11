@@ -45,7 +45,7 @@ class OpacitySection extends Component<OpacitySectionProps> {
       return null;
     }
     return (
-      <Box verticalCenter paddedHorizontally={3} paddedVertically={2}>
+      <Box verticalCenter paddedHorizontally={3} paddedVertically={1}>
         <StyledLabel medium htmlFor="opacity">
           {t(($) => $.workbench.opacity, {
             opacity: Math.round(item.opacity * 100)
@@ -55,6 +55,7 @@ class OpacitySection extends Component<OpacitySectionProps> {
         <Slider
           min={0}
           max={100}
+          ariaLabelForHandle={t(($) => $.workbench.opacityLabel)}
           value={(item.opacity * 100) | 0}
           onChange={this.changeOpacity}
         />
