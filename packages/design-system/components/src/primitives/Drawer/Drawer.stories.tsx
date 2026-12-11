@@ -49,7 +49,8 @@ const drawer = (
   } = {}
 ): React.ReactElement => {
   const placement = content.placement ?? "bottom";
-  const handle = placement === "bottom" || placement === "top";
+  const handle =
+    (isDismissable ?? true) && (placement === "bottom" || placement === "top");
 
   return (
     <Drawer key={key}>
@@ -77,7 +78,6 @@ const drawer = (
 };
 
 const meta = {
-  title: "Example/Drawer",
   component: DrawerContent,
   parameters: {
     ...figmaDesign("Drawer"),

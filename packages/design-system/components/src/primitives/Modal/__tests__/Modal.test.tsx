@@ -71,6 +71,88 @@ describe("Modal", () => {
     expect(page.getByRole("contentinfo").elements()).toHaveLength(0);
   });
 
+  it("is padded by --_dialog-padding, which what's in it can use to reach its edges", async () => {
+    await render(
+      <Modal defaultOpen>
+        <Modal.Backdrop>
+          <Modal.Container>
+            <Modal.Dialog>
+              <Modal.Heading>Capture scene</Modal.Heading>
+              <div
+                data-testid="edge-to-edge"
+                style={{
+                  marginInline: "calc(-1 * var(--_dialog-padding))"
+                }}
+              />
+            </Modal.Dialog>
+          </Modal.Container>
+        </Modal.Backdrop>
+      </Modal>
+    );
+    const edge = page.getByTestId("edge-to-edge");
+    await expect.element(edge).toBeInTheDocument();
+    const dialog = edge.element().closest('[data-tds="modal-dialog"]');
+    if (!dialog) throw new Error("No dialog");
+
+    expect(getComputedStyle(dialog).paddingInlineStart).toBe("24px");
+    // Once it has scaled in
+    const sides = (): number[] => {
+      const outer = dialog.getBoundingClientRect();
+      const inner = edge.element().getBoundingClientRect();
+      return [inner.left - outer.left, outer.right - inner.right].map(
+        Math.round
+      );
+    };
+    await expect.poll(sides).toEqual([0, 0]);
+  });
+
+  it("keeps room around its body's edges for the focus ring of what fills it", async () => {
+    await render(
+      <Modal defaultOpen>
+        <Modal.Backdrop>
+          <Modal.Container>
+            <Modal.Dialog>
+              <Modal.Header>
+                <Modal.Heading>Capture scene</Modal.Heading>
+              </Modal.Header>
+              <Modal.Body>
+                <Button fullWidth>Capture</Button>
+              </Modal.Body>
+              <Modal.Footer>
+                <Button>Done</Button>
+              </Modal.Footer>
+            </Modal.Dialog>
+          </Modal.Container>
+        </Modal.Backdrop>
+      </Modal>
+    );
+    const button = page.getByRole("button", { name: "Capture" });
+    const heading = page.getByRole("heading", { name: "Capture scene" });
+    const done = page.getByRole("button", { name: "Done" });
+    await expect.element(button).toBeVisible();
+    const body = button.element().closest('[data-tds="modal-body"]');
+    if (!body) throw new Error("No body");
+
+    // Once it has scaled in: a 2px ring 2px out from the button fits inside
+    // the body, which clips what it scrolls, on every side; the button still
+    // lines up with the heading, 8px under it and 20px above the footer
+    const layout = (): number[] => {
+      const scrolling = body.getBoundingClientRect();
+      const inner = button.element().getBoundingClientRect();
+      const title = heading.element().getBoundingClientRect();
+      return [
+        inner.left - scrolling.left,
+        scrolling.right - inner.right,
+        inner.top - scrolling.top,
+        scrolling.bottom - inner.bottom,
+        inner.left - title.left,
+        inner.top - title.bottom,
+        done.element().getBoundingClientRect().top - inner.bottom
+      ].map(Math.round);
+    };
+    await expect.poll(layout).toEqual([4, 4, 4, 4, 0, 8, 20]);
+  });
+
   it("is modal: the rest of the page is inert while it's open", async () => {
     const screen = await render(<RemoveLayer />);
     const trigger = screen.getByRole("button", { name: "Remove layer" });

@@ -1218,7 +1218,9 @@
     "lon": "Lon",
     "lat": "Lat",
     "zone": "ZONA",
-    "elev": "Elev"
+    "elev": "Elev",
+    "imageAlt": "Legenda per {{name}}",
+    "openInNewTab": "Apri la legenda in una scheda separata"
   },
   "splitterTool": {
     "workbench": {
@@ -1360,6 +1362,7 @@
     "openFeatureTitle": "Zoom ai dati",
     "zoomToTitle": "Zoom a estensione",
     "opacity": "Opacità: {{opacity}} %",
+    "opacityLabel": "Opacità",
     "colorScaleRange": "Gamma della scala dei colori",
     "colorScaleRangeMinSmallerThanMax": "Il valore minimo deve essere inferiore del valore massimo.",
     "colorScaleRangeMax": "Il valore massimo deve essere un numero.",
@@ -1372,6 +1375,8 @@
     "expandAll": "Espandi tutto",
     "collapseAll": "Comprimi Tutto",
     "label": "Dati",
+    "datasetDetails": "Dettagli per {{name}}",
+    "aboutData": "Informazioni sui dati",
     "diffImage": "Differenza",
     "splitItem": "Confronta",
     "showMoreActionsTitle": "Mostra altre opzioni",
@@ -1382,6 +1387,7 @@
     "colorScaleRangeTitle": "Gamma di scala di colore non valida",
     "addItemErrorMessage": "Si è verificato un errore durante il caricamento dell'elemento del catalogo.",
     "addItemErrorTitle": "L'articolo del catalogo non può essere aggiunto alla workbench.",
+    "problemsLoading": "Problemi durante il caricamento di {{name}}",
     "diffImageTitle": "Visualizza le differenze nelle immagini tra le due date",
     "displayPercent": "Visualizzazione come percentuale del totale della regione",
     "splitScreenMode": "MODALITA' SCHERMO DIVISO",
@@ -1402,13 +1408,23 @@
     "data": "Dati",
     "done": "Fatto",
     "resultsLabel": "Ricerca Risultati",
+    "resultsFound_one": "{{count}} risultato",
+    "resultsFound_other": "{{count}} risultati",
+    "providerResultsFound_one": "{{name}}: {{count}} risultato",
+    "providerResultsFound_other": "{{name}}: {{count}} risultati",
+    "pressEnterToSearch": "Premi Invio per cercare {{name}}",
+    "noResultsFound": "Nessun risultato",
     "searchCatalogue": "Cerca il catalogo",
     "placeholder": "Cerca posizioni",
     "viewMore": "Visualizza più risultati {{name}}",
     "viewLess": "Visualizza meno risultati {{name}}",
     "search": "Cerca '{{searchText}}' nel catalogo dei dati",
     "searchInDataCatalog": "Cerca '{{locationSearchText}}' nel catalogo dei dati",
-    "searchInCatalogItems": "Cerca '{{locationSearchText}}' nei layer aperti"
+    "searchInCatalogItems": "Cerca '{{locationSearchText}}' nei layer aperti",
+    "searchIn": "Cerca '{{searchText}}' in {{name}}",
+    "groupCollapsed": "compresso",
+    "groupExpanded": "espanso",
+    "clear": "Cancella ricerca"
   },
   "addData": {
     "back": "Indietro",
@@ -2070,5 +2086,9 @@
     "buttonTitle": "Vedi i collegamenti",
     "panelHeading": "Collegamenti",
     "panelText": "Cliccando su una delle immagini seguenti aprirà il link alla mappa (in un'altra finestra o tab)."
+  },
+  "menuBar": {
+    "lightTheme": "Light",
+    "darkTheme": "Dark"
   }
 }

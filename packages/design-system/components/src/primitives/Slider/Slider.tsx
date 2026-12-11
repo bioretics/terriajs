@@ -28,14 +28,20 @@ import { TooltipArrow, TooltipContent } from "../Tooltip";
 import { dataAttr } from "../../utils/dataAttr";
 import "./Slider.css";
 
+type SliderVariant = "compact" | "slim";
+
 // Lays out a Label, Slider.Output and Slider.Track
-type SliderRootProps = AriaSliderProps;
+type SliderRootProps = AriaSliderProps & {
+  /** compact: an 8px bar and a 24×16 pill; slim: a 4px bar and a 16px dot */
+  variant?: SliderVariant;
+};
 
 // Laid out in the locale's direction: React Aria places the thumbs by it,
 // so the ticks, marks and fill, which follow the element's, agree with them
 // even where the page sets no dir
 const SliderRoot = ({
   orientation = "horizontal",
+  variant = "compact",
   ...props
 }: SliderRootProps): React.ReactElement => {
   const { direction } = useLocale();
@@ -45,6 +51,7 @@ const SliderRoot = ({
       {...props}
       orientation={orientation}
       data-tds="slider"
+      data-tds-variant={variant}
     />
   );
 };
@@ -377,7 +384,11 @@ const ThumbTooltip = ({
         shouldSkipAnimation: false
       }}
     >
-      <TooltipContent triggerRef={triggerRef} showArrow>
+      <TooltipContent
+        triggerRef={triggerRef}
+        showArrow
+        data-tds-thumb-tooltip=""
+      >
         <TooltipArrow />
         {children}
       </TooltipContent>
@@ -445,5 +456,6 @@ export type {
   SliderMarksProps,
   SliderThumbProps,
   SliderTooltipContent,
-  SliderProps
+  SliderProps,
+  SliderVariant
 };
