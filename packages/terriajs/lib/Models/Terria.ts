@@ -885,7 +885,7 @@ export default class Terria {
     cesiumGlobeColor: undefined,
     polylineWidth: undefined,
     playPathCameraPitchThreshold: 30,
-    workbenchPanelDefaultHeight: undefined,
+    workbenchPanelDefaultHeight: 600,
     globeTranslucency: undefined,
     showEnableCollisionControl: false
   };
