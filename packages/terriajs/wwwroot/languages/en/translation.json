@@ -2413,7 +2413,9 @@
     "header": "Elevation profile",
     "measure": "Measure",
     "measureAir": "free",
-    "measureGround": "clamped to ground"
+    "measureGround": "clamped to ground",
+    "downloadImage": "Download image",
+    "downloadPoints": "Download points"
   },
   "transformLayer": {
     "transform": "Transform into a temporary layer",

@@ -1851,7 +1851,9 @@
     "header": "Profilo altimetrico",
     "measure": "Misura",
     "measureAir": "in aria",
-    "measureGround": "al suolo"
+    "measureGround": "al suolo",
+    "downloadImage": "Scarica immagine",
+    "downloadPoints": "Scarica punti"
   },
   "transformLayer": {
     "transform": "Trasforma in un layer temporaneo",
