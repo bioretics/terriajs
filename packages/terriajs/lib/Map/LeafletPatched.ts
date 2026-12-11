@@ -21,4 +21,24 @@ Canvas.prototype._onClick = function (e: any) {
   this._fireEvent(layers.length ? layers : false, e);
 };
 
+// Leaflet 1.9 forgets a queued redraw frame without cancelling it when a redraw runs
+// synchronously, so that frame can run after the map is removed and throw on the
+// deleted canvas context. Backport of Leaflet/Leaflet#10522 (Leaflet 2-beta).
+const redraw = Canvas.prototype._redraw;
+Canvas.prototype._redraw = function () {
+  L.Util.cancelAnimFrame(this._redrawRequest);
+  redraw.call(this);
+};
+
+// Pan with W A S D as well as the arrow keys, matching the 3D map and pedestrian mode
+// (see HORIZONTAL_MOVEMENT_KEYS). Leaflet matches these against KeyboardEvent.keyCode.
+const Keyboard = (L.Map as any).Keyboard;
+Keyboard.prototype.keyCodes = {
+  ...Keyboard.prototype.keyCodes,
+  left: [37, 65],
+  right: [39, 68],
+  down: [40, 83],
+  up: [38, 87]
+};
+
 export default L;

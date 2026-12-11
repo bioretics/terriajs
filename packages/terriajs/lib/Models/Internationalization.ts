@@ -1,8 +1,12 @@
-import i18next, { ReactOptions, TFunction } from "i18next";
+import i18next, { TFunction } from "i18next";
 import LanguageDetector from "i18next-browser-languagedetector";
 import HttpApi, { RequestCallback } from "i18next-http-backend";
 import { initReactI18next } from "react-i18next";
+import * as z from "zod";
 import isDefined from "../Core/isDefined";
+import en from "zod/v4/locales/en.js";
+
+z.config(en());
 
 export interface I18nBackendOptions {
   /**
@@ -31,22 +35,28 @@ export interface I18nStartOptions {
   skipInit?: boolean; // skip initialising i18next. Used in CI
 }
 
-export interface LanguageConfiguration {
-  enabled: boolean;
-  debug: boolean;
-  react: ReactOptions;
-  languages: object;
-  fallbackLanguage: string;
-  changeLanguageOnStartWhen: string[];
-  lookupCookie?: string;
+export const LanguageConfigurationSchema = z.strictObject({
+  enabled: z.boolean(),
+  debug: z.boolean(),
+  languages: z.record(z.string(), z.string()),
+  fallbackLanguage: z.string(),
+  react: z
+    .looseObject({
+      useSuspense: z.boolean()
+    })
+    .optional(),
+  changeLanguageOnStartWhen: z.array(z.string()).optional(),
+  lookupCookie: z.string().optional(),
 
   /** Base URL for override namespace translation files. If set, this makes up the base URL for translation override files. Should end in /
    *
    * For example, if `overridesBaseUrl = "test/path/"`, then the full path for translation override files will be `"test/path/{{lng}}.json"`
    **/
-  overridesBaseUrl?: string;
-}
-const defaultLanguageConfiguration = {
+  overridesBaseUrl: z.string().optional()
+});
+export type LanguageConfiguration = z.infer<typeof LanguageConfigurationSchema>;
+
+const defaultLanguageConfiguration: LanguageConfiguration = {
   enabled: false,
   debug: false,
   react: {
@@ -65,9 +75,35 @@ const defaultLanguageConfiguration = {
   lookupCookie: "i18next"
 };
 
+const loadLocale = async (locale: string) => {
+  const lang = locale.split("-")[0].toLowerCase();
+  try {
+    const { default: zodLocale } = await import(`zod/v4/locales/${lang}.js`);
+    z.config(zodLocale());
+  } catch {
+    z.config(z.locales.en());
+  }
+};
+
+i18next.on("languageChanged", (lng) => {
+  loadLocale(lng);
+});
+
 class Internationalization {
-  static initLanguage(
-    languageConfiguration: LanguageConfiguration | undefined,
+  /**
+   * Values every translation can use without the caller passing them, such as
+   * `{{appName}}`. A value the caller passes wins.
+   */
+  static setDefaultVariables(variables: Record<string, string>): void {
+    const interpolation = i18next.options.interpolation;
+    i18next.options.interpolation = {
+      ...interpolation,
+      defaultVariables: { ...interpolation?.defaultVariables, ...variables }
+    };
+  }
+
+  static async initLanguage(
+    languageConfiguration: Partial<LanguageConfiguration> | undefined,
     /**
      * i18nOptions is explicitly a separate option from `languageConfiguration`,
      * as `languageConfiguration` can be serialised, but `i18nOptions` may have
@@ -76,10 +112,13 @@ class Internationalization {
     i18StartOptions: I18nStartOptions | undefined,
     terriajsResourcesBaseUrl: string
   ): Promise<TFunction> {
-    const languageConfig = Object.assign(
-      defaultLanguageConfiguration,
-      languageConfiguration
-    );
+    const languageConfig: LanguageConfiguration = {
+      ...defaultLanguageConfiguration,
+      ...languageConfiguration
+    };
+
+    await loadLocale("en");
+
     /**
      * initialization of the language with i18next
      *
@@ -90,7 +129,6 @@ class Internationalization {
      * @param {Array} languageConfiguration.changeLanguageOnStartWhen
      * @param {String} languageConfiguration.lookupCookie name of the cookie that handles i18n
      */
-
     return i18next
       .use(HttpApi)
       .use(LanguageDetector)
@@ -178,7 +216,8 @@ class Internationalization {
           // cookieDomain: "myDomain",
         },
         interpolation: {
-          escapeValue: false // not needed for react as it escapes by default and not needed in node
+          escapeValue: false, // not needed for react as it escapes by default and not needed in node
+          defaultVariables: i18next.options.interpolation?.defaultVariables
         }
       });
   }

@@ -4,13 +4,10 @@
   "extends": "./tsconfig.json",
   "compilerOptions": {
     "outDir": "dist",
-    "types": [
-      "terriajs-cesium",
-      "mapbox__point-geometry",
-      "terriajs-html2canvas",
-      "styled-components", // eventually it will be required anyway for SSR.
-      "react"
-    ]
+    "types": ["terriajs-cesium"]
   },
-  "include": ["./lib/**/*"]
+  "include": ["./lib/**/*"],
+  // The new UI runs in the browser only, built by an app's webpack once the
+  // design system is built, so it isn't part of the node build
+  "exclude": ["./lib/UI/**"]
 }

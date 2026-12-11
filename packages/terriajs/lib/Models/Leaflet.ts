@@ -32,6 +32,7 @@ import ProtomapsImageryProvider from "../Map/ImageryProvider/ProtomapsImageryPro
 import ImageryProviderLeafletGridLayer, {
   isImageryProviderGridLayer as supportsImageryProviderGridLayer
 } from "../Map/Leaflet/ImageryProviderLeafletGridLayer";
+import ImageryProviderLeafletResourceTileLayer from "../Map/Leaflet/ImageryProviderLeafletResourceTileLayer";
 import ImageryProviderLeafletTileLayer from "../Map/Leaflet/ImageryProviderLeafletTileLayer";
 import LeafletDataSourceDisplay from "../Map/Leaflet/LeafletDataSourceDisplay";
 import LeafletScene from "../Map/Leaflet/LeafletScene";
@@ -116,6 +117,15 @@ export default class Leaflet extends GlobeOrMap {
     // Tile layer is preferred. Grid layer mainly exists for custom Imagery Providers which aren't just a tile of image URLs
     if (supportsImageryProviderGridLayer(ip)) {
       return new ImageryProviderLeafletGridLayer(this, ip, layerOptions);
+    } else if (
+      this.terria.configParameters.nextExperimentalFeatures
+        ?.loadLeafletTilesWithResource
+    ) {
+      return new ImageryProviderLeafletResourceTileLayer(
+        this,
+        ip,
+        layerOptions
+      );
     } else {
       return new ImageryProviderLeafletTileLayer(this, ip, layerOptions);
     }
@@ -240,8 +250,8 @@ export default class Leaflet extends GlobeOrMap {
     this._initProgressEvent();
   }
 
-  get attributionPrefix() {
-    return this._attributionControl.prefix;
+  get creditLogo(): string | undefined {
+    return this._attributionControl.prefix || undefined;
   }
 
   @computed
@@ -417,6 +427,7 @@ export default class Leaflet extends GlobeOrMap {
             item.leafletUpdateInterval;
         }
         return {
+          item,
           parts: parts,
           layer: this._makeImageryLayerFromParts(parts, item)
         };
@@ -437,9 +448,11 @@ export default class Leaflet extends GlobeOrMap {
 
       // Add layer and update its zIndex
       let zIndex = 100; // Start at an arbitrary value
-      allImagery.reverse().forEach(({ parts, layer }) => {
+      allImagery.reverse().forEach(({ item, parts, layer }) => {
         if (layer && parts.show) {
-          layer.setOpacity(parts.alpha);
+          layer.setOpacity(
+            item === this.terriaViewer.baseMap ? 1 : parts.alpha
+          );
           layer.setZIndex(zIndex);
           zIndex++;
 
@@ -623,6 +636,14 @@ export default class Leaflet extends GlobeOrMap {
 
   notifyRepaintRequired(): void {
     // No action necessary.
+  }
+
+  zoomIn(): void {
+    this.map.zoomIn(1);
+  }
+
+  zoomOut(): void {
+    this.map.zoomOut(1);
   }
 
   pickFromLocation(
