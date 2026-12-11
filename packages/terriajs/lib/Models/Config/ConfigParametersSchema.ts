@@ -655,6 +655,6 @@ export const CONFIG_DEFAULTS: z.output<typeof ConfigParametersSchema> = {
   useElevationMeanSeaLevel: false,
   mapViewers: ["3d", "3dsmooth", "2d"],
   playPathCameraPitchThreshold: 30,
-  workbenchPanelDefaultHeight: 600,
+  workbenchPanelDefaultHeight: undefined,
   showEnableCollisionControl: false
 };
