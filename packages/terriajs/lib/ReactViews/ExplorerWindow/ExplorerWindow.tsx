@@ -50,7 +50,12 @@ export default observer<React.FC>(function ExplorerWindow() {
         paddedRatio={4}
         fullWidth
       >
-        <Text extraExtraLarge textLight css={{ fontWeight: 500 }}>
+        <Text
+          id="modalTitle"
+          extraExtraLarge
+          textLight
+          css={{ fontWeight: 500 }}
+        >
           {t(($) => $.addData.dataCatalogue)}
         </Text>
       </Box>

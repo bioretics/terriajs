@@ -139,6 +139,7 @@ class ColorPanel extends React.Component<PropTypes, ColorPanelState> {
           >
             {t(($) => $.colorPanel.transparency)}
             <Input
+              aria-label={t(($) => $.colorPanel.transparency)}
               style={{ marginLeft: "8px" }}
               styledWidth="100px"
               min={0}

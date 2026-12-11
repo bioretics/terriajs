@@ -127,6 +127,7 @@
     "performanceLabel": "Prestazioni",
     "qualityLabel": "Qualità",
     "baseMap": "Mappa base",
+    "groundTransparency": "Trasparenza del terreno",
     "btnTitle": "Cambia vista",
     "screen": "schermo",
     "native": "nativa",
@@ -1202,7 +1203,7 @@
     "selectToPreviewSeparator": "O",
     "goToTheMap": "Vai alla mappa",
     "doesNotContainGeospatialData": "Questo file non contiene dati geospaziali.",
-    "selectMultipleDatasets": "&lt;0&gt;Premi<strong>Shift</strong> e clicca&lt;1 /&gt;&lt;2&gt;per aggiungere multipli datasets"
+    "selectMultipleDatasets": "<0>Premi <strong>Shift</strong> e clicca</0><1 /><2>per aggiungere più dataset</2>"
   },
   "legend": {
     "n": "N",
@@ -1341,6 +1342,8 @@
     "selectorLabel": "Tempo:"
   },
   "workbench": {
+    "enableAll": "Attiva Tutto",
+    "disableAll": "Disattiva Tutto",
     "removeAll": "Rimuovi Tutto",
     "removeFromMap": "Rimuovi",
     "exportData": "Esporta",
@@ -1424,6 +1427,7 @@
     "urlInputBtn": "Aggiungi",
     "done": "Fatto",
     "btnHide": "Nascondi",
+    "data": "Dati",
     "dataCatalogue": "Catalogo dei dati",
     "myData": "I miei dati",
     "webTitle": "Aggiungi dati dal web",

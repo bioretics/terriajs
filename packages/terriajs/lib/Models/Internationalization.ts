@@ -87,6 +87,7 @@ const loadLocale = async (locale: string) => {
 
 i18next.on("languageChanged", (lng) => {
   loadLocale(lng);
+  document.documentElement.lang = lng.replace("_", "-");
 });
 
 class Internationalization {

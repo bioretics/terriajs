@@ -55,6 +55,7 @@ class OpacitySection extends Component<OpacitySectionProps> {
         <Slider
           min={0}
           max={100}
+          ariaLabelForHandle={t(($) => $.workbench.opacityLabel)}
           value={(item.opacity * 100) | 0}
           onChange={this.changeOpacity}
         />

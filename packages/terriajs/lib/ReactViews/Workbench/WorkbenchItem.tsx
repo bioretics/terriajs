@@ -201,7 +201,13 @@ const WorkbenchItemRaw: React.FC<IProps> = observer((props) => {
               </RawButton>
             )}
             {CatalogMemberMixin.isMixedInto(item) && (
-              <RawButton onClick={toggleDisplay}>
+              <RawButton
+                onClick={toggleDisplay}
+                aria-label={`${
+                  isOpen ? t(($) => $.general.close) : t(($) => $.general.open)
+                } ${getName(item)}`}
+                aria-expanded={isOpen}
+              >
                 {/* Fork (rer3d): open/close tooltip */}
                 <BoxSpan
                   padded

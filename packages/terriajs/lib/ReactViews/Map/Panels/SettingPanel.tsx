@@ -499,6 +499,7 @@ const SettingPanel: FC = observer(() => {
                   onChange={(val) => onBaseMaximumScreenSpaceErrorChange(val)}
                   marks={{ 2: "" }}
                   aria-valuetext={qualityLabels}
+                  ariaLabelForHandle={t(($) => $.settingPanel.mapQuality)}
                   css={`
                     margin: 0 10px;
                     margin-top: 5px;
