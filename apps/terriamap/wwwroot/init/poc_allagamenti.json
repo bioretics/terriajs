@@ -1,8 +1,6 @@
 {
   "viewerMode": "3d",
-  "settings": {
-    "depthTestAgainstTerrainEnabled": true
-  },
+  "workbench": ["poc-allagamenti-dtm"],
   "catalog": [
     {
       "type": "group",
@@ -10,13 +8,21 @@
       "isOpen": true,
       "members": [
         {
+          "type": "cesium-terrain",
+          "id": "poc-allagamenti-dtm",
+          "name": "DTM 5x5 Regione Emilia-Romagna",
+          "ionAssetId": 4265174,
+          "description": "Terreno su cui sono calcolati gli allagamenti. Va tenuto attivo: Cesium World Terrain non contiene gli argini. Richiede un token di Cesium ion nella configurazione (cesiumIonAccessToken) con accesso a questo terreno."
+        },
+        {
           "type": "river-flood",
           "id": "poc-allagamenti-secchia",
           "name": "Piena del Secchia (Rubiera - Modena nord)",
           "url": "data/poc_allagamenti/secchia.geojson",
           "waterRise": 2,
           "halfWidth": 1000,
-          "description": "Simulazione visiva dell'innalzamento del Secchia: la superficie dell'acqua segue il profilo del fiume ricavato dal terreno, alzato del valore scelto. Non è un modello idraulico: allaga ogni zona più bassa del livello entro la larghezza indicata, anche se non collegata al fiume (per esempio dietro gli argini).",
+          "cellSize": 10,
+          "description": "Simulazione dell'innalzamento del Secchia. L'acqua parte dal fiume, alla quota del suo profilo ricavato dal terreno e alzata del valore scelto, e allaga solo le zone che riesce a raggiungere entro 1 km: gli argini la fermano finché il livello non li supera. Non è un modello idraulico: non considera portate, tempi e rotture degli argini. Serve il DTM 5x5 della Regione attivo.",
           "info": [
             {
               "name": "Fonte",
@@ -34,8 +40,9 @@
             "east": 12.4,
             "north": 44.75
           },
+          "seaSides": ["east"],
           "waterRise": 1,
-          "description": "Simulazione visiva dell'innalzamento del livello del mare. Il livello medio del mare è calcolato con il geoide EGM96 al centro dell'area. Tutte le zone più basse del livello vengono allagate, comprese quelle protette da argini."
+          "description": "Simulazione dell'innalzamento del livello del mare rispetto al livello medio (geoide EGM96). L'acqua entra dal lato est e allaga solo le zone che riesce a raggiungere: quelle sotto il livello del mare ma protette da dune o argini restano asciutte finché il livello non li supera. Non è un modello idraulico. Serve il DTM 5x5 della Regione attivo."
         }
       ]
     }
