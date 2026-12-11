@@ -604,6 +604,13 @@
     "dataCustodian": "Data Custodian"
   },
   "workbench": {
+    "repositionLayer": "Reposition",
+    "repositionReadiness": {
+      "loading": "Layer data is still loading.",
+      "missingMapItem": "The layer has no loaded 3D geometry or usable bounds.",
+      "missingOrigin": "Set latitude, longitude, and height before repositioning this model.",
+      "missingCompositeChildren": "This composite has no loaded, repositionable 3D Tiles components."
+    },
     "colorScaleRangeTitle": "Invalid color scale range",
     "colorScaleRangeMin": "The minimum value must be a number.",
     "colorScaleRangeMax": "The maximum value must be a number.",

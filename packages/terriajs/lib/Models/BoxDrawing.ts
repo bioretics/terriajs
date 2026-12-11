@@ -1669,7 +1669,7 @@ const scratchScreenNormal2d = new Cartesian2();
  * @param mouseMove The mouse movement
  * @returns moveAmount The amount by which to move the vector
  */
-function computeMoveAmount(
+export function computeMoveAmount(
   scene: Scene,
   position: Cartesian3,
   direction: Cartesian3,
@@ -1713,7 +1713,7 @@ function computeMoveAmount(
  * @param mouseMove Mouse movement
  * @returns Amount by which to scale the vector and the estimated length in pixels after scaling
  */
-function computeScaleAmount(
+export function computeScaleAmount(
   scene: Scene,
   position: Cartesian3,
   direction: Cartesian3,
@@ -1805,7 +1805,7 @@ export function screenToGlobePosition(
   return globePosition;
 }
 
-function setPlaneDimensions(
+export function setPlaneDimensions(
   boxDimensions: Cartesian3,
   planeNormalAxis: Axis,
   planeDimensions: Cartesian2
@@ -1830,7 +1830,7 @@ const scratchRadii = new Cartesian3();
  * Note that it is not clear whether the resulting shape obtained by adding the
  * height is a true ellipsoid. However, this works out ok for our purpose.
  */
-function deriveEllipsoid(
+export function deriveEllipsoid(
   ellipsoid: Ellipsoid,
   cartographicPosition: Cartographic,
   result: Ellipsoid
@@ -1848,7 +1848,7 @@ function deriveEllipsoid(
  * Returns the nearest point of intersection between the ray and the ellipsoid
  * that lies on the ellipsoid.
  */
-function intersectRayEllipsoid(
+export function intersectRayEllipsoid(
   ray: Ray,
   ellipsoid: Ellipsoid,
   result: Cartesian3
@@ -1870,11 +1870,11 @@ function intersectRayEllipsoid(
 }
 
 const scratchViewRectangle = new Rectangle();
-function computeViewRectangle(scene: Scene) {
+export function computeViewRectangle(scene: Scene) {
   return scene.camera.computeViewRectangle(undefined, scratchViewRectangle);
 }
 
-function setCanvasCursor(scene: Scene, cursorType: string) {
+export function setCanvasCursor(scene: Scene, cursorType: string) {
   scene.canvas.style.cursor = cursorType;
 }
 
@@ -1885,7 +1885,7 @@ function setCanvasCursor(scene: Scene, cursorType: string) {
  * @param fallback The standard cusrsor to use as fallback (See https://developer.mozilla.org/en-US/docs/Web/CSS/cursor)
  * @param rotation Then angle in clockwise direction to rotate the custom cursor
  */
-function setCustomCanvasCursor(
+export function setCustomCanvasCursor(
   scene: Scene,
   type: CustomCursorType,
   fallback: string,
@@ -1897,7 +1897,7 @@ function setCustomCanvasCursor(
 /**
  *  Returns the Cartesian position for the window position.
  */
-function pickScenePosition(
+export function pickScenePosition(
   scene: Scene,
   windowPosition: Cartesian2,
   result: Cartesian3
@@ -1913,7 +1913,7 @@ function pickScenePosition(
 }
 
 const scratchCartographicPos = new Cartographic();
-function setEllipsoidalHeight(
+export function setEllipsoidalHeight(
   position: Cartesian3,
   height: number | ((currentHeight: number) => number),
   ellipsoid: Ellipsoid

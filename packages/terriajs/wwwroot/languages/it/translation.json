@@ -1345,6 +1345,13 @@
     "removeFromMap": "Rimuovi",
     "exportData": "Esporta",
     "openFeature": "Zoom a",
+    "repositionLayer": "Riposiziona",
+    "repositionReadiness": {
+      "loading": "I dati del livello sono ancora in caricamento.",
+      "missingMapItem": "Il livello non contiene geometrie 3D caricate o un'estensione utilizzabile.",
+      "missingOrigin": "Imposta latitudine, longitudine e quota prima di riposizionare questo modello.",
+      "missingCompositeChildren": "Questo elemento composito non contiene componenti 3D Tiles caricati e riposizionabili."
+    },
     "rangeMin": "Minimo:",
     "rangeMax": "Massimo:",
     "toggleVisibility": "Mostra/Nascondi dati",
