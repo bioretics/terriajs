@@ -1,27 +1,30 @@
 import i18next from "i18next";
-import {
-  computed,
-  makeObservable,
-  observable,
-  override,
-  runInAction
-} from "mobx";
+import { makeObservable, runInAction } from "mobx";
 import Cartographic from "terriajs-cesium/Source/Core/Cartographic";
 import sampleTerrainMostDetailed from "terriajs-cesium/Source/Core/sampleTerrainMostDetailed";
+import filterOutUndefined from "../../../Core/filterOutUndefined";
 import loadJson from "../../../Core/loadJson";
 import TerriaError from "../../../Core/TerriaError";
 import {
+  cellAt,
+  createFloodGrid,
+  riverWaterLevels,
+  runInSlices
+} from "../../../Core/water/floodGrid";
+import {
   downstreamProfile,
   linesFromGeoJson,
-  resampleLine,
-  riverSurfaceMesh,
-  SurfaceMesh,
-  surfaceGeometry
+  METRES_PER_DEGREE,
+  metresPerDegreeLongitude,
+  profilesFromLevels,
+  resampleLine
 } from "../../../Core/water/waterSurface";
 import UrlMixin from "../../../ModelMixins/UrlMixin";
-import WaterSurfaceMixin from "../../../ModelMixins/WaterSurfaceMixin";
-import RiverFloodCatalogItemTraits from "../../../Traits/TraitsClasses/RiverFloodCatalogItemTraits";
+import WaterSurfaceMixin, {
+  FloodSourceLoader
+} from "../../../ModelMixins/WaterSurfaceMixin";
 import { RectangleTraits } from "../../../Traits/TraitsClasses/MappableTraits";
+import RiverFloodCatalogItemTraits from "../../../Traits/TraitsClasses/RiverFloodCatalogItemTraits";
 import CommonStrata from "../../Definition/CommonStrata";
 import createStratumInstance from "../../Definition/createStratumInstance";
 import CreateModel from "../../Definition/CreateModel";
@@ -33,12 +36,6 @@ export default class RiverFloodCatalogItem extends UrlMixin(
 ) {
   static readonly type = "river-flood";
 
-  @observable.ref
-  private surfaces: SurfaceMesh[] | undefined;
-
-  @observable
-  private profileFromTerrain = true;
-
   constructor(...args: ModelConstructorParameters) {
     super(...args);
     makeObservable(this);
@@ -48,16 +45,22 @@ export default class RiverFloodCatalogItem extends UrlMixin(
     return RiverFloodCatalogItem.type;
   }
 
-  protected async forceLoadMapItems(): Promise<void> {
-    const url = this.url;
-    const spacing = this.sampleSpacing;
-    const halfWidth = this.halfWidth;
-    const terrainProvider = this.terria.cesium?.terrainProvider;
-    if (url === undefined) return;
-
-    const lines = linesFromGeoJson(
-      await loadJson(proxyCatalogItemUrl(this, url))
-    ).filter((line) => line.length > 1);
+  protected async loadFloodSource(): Promise<FloodSourceLoader> {
+    const { url, sampleSpacing, halfWidth, cellSize } = this;
+    const levels = filterOutUndefined(
+      this.waterLevels.map(({ longitude, latitude, height }) =>
+        longitude !== undefined &&
+        latitude !== undefined &&
+        height !== undefined
+          ? { longitude, latitude, height }
+          : undefined
+      )
+    );
+    const lines = url
+      ? linesFromGeoJson(await loadJson(proxyCatalogItemUrl(this, url)))
+          .filter((line) => line.length > 1)
+          .map((line) => resampleLine(line, sampleSpacing))
+      : [];
     if (lines.length === 0) {
       throw new TerriaError({
         title: i18next.t(($) => $.models.waterSurface.errorTitle),
@@ -66,61 +69,61 @@ export default class RiverFloodCatalogItem extends UrlMixin(
       });
     }
 
-    const hasTerrain = terrainProvider?.availability !== undefined;
-    const surfaces = await Promise.all(
-      lines.map(async (line) => {
-        const samples = resampleLine(line, spacing);
-        const heights = hasTerrain
-          ? (
-              await sampleTerrainMostDetailed(
-                terrainProvider!,
-                samples.map((s) =>
-                  Cartographic.fromDegrees(s.longitude, s.latitude)
-                )
-              )
-            ).map((c) => c.height)
-          : samples.map(() => 0);
-        return riverSurfaceMesh(
-          samples,
-          downstreamProfile(heights),
-          halfWidth,
-          Math.min(spacing, halfWidth / 2)
-        );
-      })
-    );
-
-    const points = surfaces.flatMap((mesh) => mesh.points);
-    const longitudes = points.map((p) => p.longitude);
-    const latitudes = points.map((p) => p.latitude);
-    runInAction(() => {
-      this.surfaces = surfaces;
-      this.profileFromTerrain = hasTerrain;
+    const samples = lines.flat();
+    const longitudes = samples.map((s) => s.longitude);
+    const latitudes = samples.map((s) => s.latitude);
+    const south = Math.min(...latitudes);
+    const north = Math.max(...latitudes);
+    const marginY = halfWidth / METRES_PER_DEGREE;
+    const marginX = halfWidth / metresPerDegreeLongitude(north);
+    const extent = {
+      west: Math.min(...longitudes) - marginX,
+      south: south - marginY,
+      east: Math.max(...longitudes) + marginX,
+      north: north + marginY
+    };
+    runInAction(() =>
       this.setTrait(
         CommonStrata.defaults,
         "rectangle",
-        createStratumInstance(RectangleTraits, {
-          west: Math.min(...longitudes),
-          south: Math.min(...latitudes),
-          east: Math.max(...longitudes),
-          north: Math.max(...latitudes)
-        })
+        createStratumInstance(RectangleTraits, extent)
+      )
+    );
+
+    return async (terrain, isCancelled) => {
+      const toPositions = (points: { longitude: number; latitude: number }[]) =>
+        points.map((p) => Cartographic.fromDegrees(p.longitude, p.latitude));
+      const seaLevels = await this.meanSeaLevelHeights(toPositions(levels));
+      const known = profilesFromLevels(
+        lines,
+        levels.map((l, i) => ({ ...l, height: l.height + seaLevels[i] }))
       );
-    });
-  }
-
-  @override
-  get shortReport(): string | undefined {
-    if (
-      this.terria.currentViewer.type === "Leaflet" ||
-      this.profileFromTerrain
-    ) {
-      return super.shortReport;
-    }
-    return i18next.t(($) => $.models.waterSurface.noTerrain);
-  }
-
-  @computed
-  protected get waterSurfaceGeometry() {
-    return this.surfaces ? surfaceGeometry(this.surfaces) : undefined;
+      const profiles = await Promise.all(
+        lines.map(
+          async (line, i) =>
+            known[i] ??
+            downstreamProfile(
+              (await sampleTerrainMostDetailed(terrain, toPositions(line))).map(
+                (position) => position.height
+              )
+            )
+        )
+      );
+      const grid = createFloodGrid(extent, cellSize);
+      const water = await runInSlices(
+        riverWaterLevels(grid, samples, profiles.flat(), halfWidth),
+        isCancelled
+      );
+      return (
+        water && {
+          grid,
+          water,
+          seeds: filterOutUndefined(
+            samples.map((s) => cellAt(grid, s.longitude, s.latitude))
+          ),
+          carryLevel: true
+        }
+      );
+    };
   }
 }
