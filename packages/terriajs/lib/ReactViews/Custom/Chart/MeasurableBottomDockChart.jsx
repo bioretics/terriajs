@@ -584,7 +584,8 @@ class Chart extends React.Component {
               display: "flex",
               alignItems: "center",
               gap: 8,
-              marginTop: 8
+              marginTop: 8,
+              marginLeft: 8
             }}
           >
             <div
