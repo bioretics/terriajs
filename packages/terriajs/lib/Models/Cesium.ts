@@ -79,6 +79,7 @@ import waitForDataSourceToLoad from "../Core/waitForDataSourceToLoad";
 import CesiumKeyboardNavigation from "../Map/Cesium/CesiumKeyboardNavigation";
 import CesiumRenderLoopPauser from "../Map/Cesium/CesiumRenderLoopPauser";
 import CesiumSelectionIndicator from "../Map/Cesium/CesiumSelectionIndicator";
+import { trackRequestImage } from "../Map/ImageryProvider/ImageryTileActivity";
 import ProtomapsImageryProvider from "../Map/ImageryProvider/ProtomapsImageryProvider";
 import PickedFeatures, {
   ProviderCoordsMap
@@ -2037,6 +2038,8 @@ export default class Cesium extends GlobeOrMap {
     if (parts.imageryProvider === undefined) return undefined;
 
     const ip = parts.imageryProvider;
+    // Report tile loading, so items can tell when a provider's tiles have loaded
+    trackRequestImage(ip);
     let generation = this._imageryLayerGenerations.get(ip) ?? 0;
     let layer = this._createImageryLayer(
       ip,
