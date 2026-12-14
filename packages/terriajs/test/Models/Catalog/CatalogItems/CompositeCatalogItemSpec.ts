@@ -5,6 +5,7 @@ import GeoJsonCatalogItem from "../../../../lib/Models/Catalog/CatalogItems/GeoJ
 import WebMapServiceCatalogItem from "../../../../lib/Models/Catalog/Ows/WebMapServiceCatalogItem";
 import CommonStrata from "../../../../lib/Models/Definition/CommonStrata";
 import updateModelFromJson from "../../../../lib/Models/Definition/updateModelFromJson";
+import UserDrawing from "../../../../lib/Models/UserDrawing";
 import Terria from "../../../../lib/Models/Terria";
 import { worker } from "../../../mocks/browser";
 
@@ -32,34 +33,19 @@ describe("CompositeCatalogItem", function () {
   });
 
   it("loads map items after members are added", async function () {
-    const item1 = new GeoJsonCatalogItem("item1", terria);
-    const item2 = new WebMapServiceCatalogItem("item2", terria);
-    const item3 = new WebMapServiceCatalogItem("item3", terria);
-
-    runInAction(() => {
-      item1.setTrait(
-        CommonStrata.definition,
-        "url",
-        "test/GeoJSON/bike_racks.geojson"
-      );
-      item2.setTrait(
-        CommonStrata.definition,
-        "url",
-        "test/WMS/single_metadata_url.xml"
-      );
-      item3.setTrait(
-        CommonStrata.definition,
-        "url",
-        "test/WMS/single_metadata_url.xml"
-      );
-    });
+    const item1 = new UserDrawing({ terria, drawRectangle: true });
+    const item2 = new UserDrawing({ terria, drawRectangle: true });
+    const item3 = new UserDrawing({ terria, drawRectangle: true });
 
     composite.add(CommonStrata.definition, item1);
-    composite.add(CommonStrata.definition, item2);
-
     await composite.loadMapItems();
+    expect(composite.memberModels.length).toBe(1);
+    expect(composite.mapItems.length).toBe(1);
 
+    composite.add(CommonStrata.definition, item2);
+    await composite.loadMapItems();
     expect(composite.mapItems.length).toBe(2);
+
     composite.add(CommonStrata.definition, item3);
     await composite.loadMapItems();
 
