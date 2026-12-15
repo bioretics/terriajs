@@ -4,11 +4,10 @@ import Terria from "../../lib/Models/Terria";
 import ViewerMode, {
   getViewerType,
   isViewerMode,
-  MapViewers,
+  MAP_VIEW_MODES,
   setViewerMode
 } from "../../lib/Models/ViewerMode";
 import TerriaViewer from "../../lib/ViewModels/TerriaViewer";
-import english from "../../wwwroot/languages/en/translation.json";
 
 describe("ViewerMode", function () {
   let terria: Terria;
@@ -19,133 +18,83 @@ describe("ViewerMode", function () {
     viewer = terria.mainViewer;
   });
 
-  describe("MapViewers", function () {
-    it("offers 3d, smooth 3d, 2d Cesium and Leaflet", function () {
-      expect(Object.keys(MapViewers)).toEqual([
-        "3d",
-        "3dsmooth",
-        "2dcesium",
-        "2d"
-      ]);
-    });
-
-    it("maps 2dcesium onto the Cesium2D viewer without terrain", function () {
-      expect(MapViewers["2dcesium"].viewerMode).toEqual(ViewerMode.Cesium2D);
-      expect(MapViewers["2dcesium"].terrain).toBe(false);
-      expect(MapViewers["2dcesium"].available).toBe(true);
-    });
-
-    it("only asks for terrain in full 3d", function () {
-      expect(MapViewers["3d"].terrain).toBe(true);
-      expect(MapViewers["3dsmooth"].terrain).toBe(false);
-      expect(MapViewers["2d"].terrain).toBe(false);
-    });
-
-    it("labels every viewer with a translation key that exists", function () {
-      for (const key of Object.keys(
-        MapViewers
-      ) as (keyof typeof MapViewers)[]) {
-        const label = MapViewers[key].label;
-        const path = label.split(".");
-        const translation = path.reduce<any>(
-          (node, segment) => node?.[segment],
-          english
-        );
-        expect(translation)
-          .withContext(`missing translation for ${label}`)
-          .toBeDefined();
-      }
+  describe("MAP_VIEW_MODES", function () {
+    it("lists the supported view modes and cannot be changed", function () {
+      expect(MAP_VIEW_MODES).toEqual(["3d", "3dsmooth", "2dcesium", "2d"]);
+      expect(Object.isFrozen(MAP_VIEW_MODES)).toBe(true);
     });
   });
 
   describe("isViewerMode", function () {
-    it("accepts the configured viewer keys", function () {
-      expect(isViewerMode("3d")).toBe(true);
-      expect(isViewerMode("2dcesium")).toBe(true);
-      expect(isViewerMode("2d")).toBe(true);
+    it("accepts each map view mode", function () {
+      expect(MAP_VIEW_MODES.every(isViewerMode)).toBe(true);
     });
 
-    it("rejects anything else", function () {
-      expect(isViewerMode("cesium")).toBe(false);
-      expect(isViewerMode("")).toBe(false);
+    it("rejects other names, including an object's own", function () {
+      expect(isViewerMode("4d")).toBe(false);
+      expect(isViewerMode("toString")).toBe(false);
+      expect(isViewerMode("constructor")).toBe(false);
     });
   });
 
   describe("getViewerType", function () {
-    it("resolves each key to its viewer", function () {
-      expect(getViewerType("3d")).toEqual(ViewerMode.Cesium);
-      expect(getViewerType("3dsmooth")).toEqual(ViewerMode.Cesium);
-      expect(getViewerType("2dcesium")).toEqual(ViewerMode.Cesium2D);
-      expect(getViewerType("2d")).toEqual(ViewerMode.Leaflet);
+    it("maps view modes to Leaflet, Cesium or Cesium 2D", function () {
+      expect(getViewerType("2d")).toBe(ViewerMode.Leaflet);
+      expect(getViewerType("3d")).toBe(ViewerMode.Cesium);
+      expect(getViewerType("3dsmooth")).toBe(ViewerMode.Cesium);
+      expect(getViewerType("2dcesium")).toBe(ViewerMode.Cesium2D);
     });
 
-    it("returns undefined for an unknown key", function () {
-      expect(getViewerType("globe")).toBeUndefined();
+    it("returns undefined for a name that isn't a view mode", function () {
+      expect(getViewerType("toString")).toBeUndefined();
     });
   });
 
   describe("setViewerMode", function () {
-    it("switches to Cesium with terrain for 3d", function () {
+    it("sets terrain for 3D and smooth 3D", function () {
       setViewerMode("3d", viewer);
-      expect(viewer.viewerMode).toEqual(ViewerMode.Cesium);
+      expect(viewer.viewerMode).toBe(ViewerMode.Cesium);
       expect(viewer.viewerOptions.useTerrain).toBe(true);
-    });
 
-    it("switches to Cesium without terrain for 3dsmooth", function () {
       setViewerMode("3dsmooth", viewer);
-      expect(viewer.viewerMode).toEqual(ViewerMode.Cesium);
+      expect(viewer.viewerMode).toBe(ViewerMode.Cesium);
       expect(viewer.viewerOptions.useTerrain).toBe(false);
     });
 
-    it("switches to the flat Cesium viewer for 2dcesium", function () {
-      setViewerMode("2dcesium", viewer);
-      expect(viewer.viewerMode).toEqual(ViewerMode.Cesium2D);
-      expect(viewer.viewerOptions.useTerrain).toBe(false);
-    });
-
-    it("switches to Leaflet for 2d", function () {
-      setViewerMode("2d", viewer);
-      expect(viewer.viewerMode).toEqual(ViewerMode.Leaflet);
-    });
-
-    it("drops terrain when going from 3d to the flat Cesium viewer", function () {
-      setViewerMode("3d", viewer);
-      expect(viewer.viewerOptions.useTerrain).toBe(true);
-
-      setViewerMode("2dcesium", viewer);
-      expect(viewer.viewerOptions.useTerrain).toBe(false);
-    });
-
-    it("puts the Cesium scene into SCENE2D for 2dcesium", function () {
+    it("switches between 3D and Cesium 2D", function () {
       const zoomIn = jasmine.createSpy("zoomIn");
       const scene = { mode: SceneMode.SCENE3D, camera: { zoomIn } };
       spyOnProperty(terria, "cesium", "get").and.returnValue({ scene } as any);
 
       setViewerMode("2dcesium", viewer);
-
-      expect(scene.mode).toEqual(SceneMode.SCENE2D);
+      expect(viewer.viewerMode).toBe(ViewerMode.Cesium2D);
+      expect(viewer.viewerOptions.useTerrain).toBe(false);
+      expect(scene.mode).toBe(SceneMode.SCENE2D);
       expect(zoomIn).toHaveBeenCalledWith(0);
+
+      setViewerMode("3dsmooth", viewer);
+      expect(viewer.viewerMode).toBe(ViewerMode.Cesium);
+      expect(scene.mode).toBe(SceneMode.SCENE3D);
     });
 
-    it("puts the Cesium scene back into SCENE3D for 3d", function () {
-      const scene = { mode: SceneMode.SCENE2D };
-      spyOnProperty(terria, "cesium", "get").and.returnValue({ scene } as any);
-
+    it("switches to Leaflet while preserving the terrain choice", function () {
       setViewerMode("3d", viewer);
+      setViewerMode("2d", viewer);
 
-      expect(scene.mode).toEqual(SceneMode.SCENE3D);
+      expect(viewer.viewerMode).toBe(ViewerMode.Leaflet);
+      expect(viewer.viewerOptions.useTerrain).toBe(true);
     });
 
-    it("leaves the viewer alone and complains about an unknown mode", function () {
+    it("reports an invalid mode and changes nothing", function () {
       runInAction(() => {
         viewer.viewerMode = ViewerMode.Cesium;
       });
       const error = spyOn(console, "error");
 
-      setViewerMode("globe" as any, viewer);
+      setViewerMode("toString" as never, viewer);
 
       expect(error).toHaveBeenCalled();
-      expect(viewer.viewerMode).toEqual(ViewerMode.Cesium);
+      expect(viewer.viewerMode).toBe(ViewerMode.Cesium);
     });
   });
 });
