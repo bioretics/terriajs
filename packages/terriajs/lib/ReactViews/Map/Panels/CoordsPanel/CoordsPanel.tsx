@@ -94,12 +94,12 @@ const CoordsText = (props: ICoordsTextProps) => {
           />
         </Button>
         <Button
+          primary
           title={t(($) => $.coordsPanel.centerMaptooltip)}
           css={`
             width: 35px;
             border-radius: 2px;
             margin: 2px;
-            background: #519ac2;
           `}
           disabled={!props.isCartographic}
           onClick={props.moveTo}

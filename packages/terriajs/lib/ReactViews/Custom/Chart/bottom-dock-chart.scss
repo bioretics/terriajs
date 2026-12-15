@@ -14,22 +14,17 @@
   margin-bottom: auto;
   padding: 0 8px !important;
   color: #ffffff !important;
-  background: #519ac2 !important;
+  background: variables.$color-primary !important;
   border: 1px solid #ffffff !important;
   border-radius: 4px;
   text-align: center !important;
 
   &:hover,
   &:focus {
-    background: #519ac2 !important;
-    color: #ffffff !important;
-    border: 1px solid #ffffff !important;
-    opacity: 0.9;
+    box-shadow: inset 0 0 0 100px rgba(0, 0, 0, 0.1);
   }
 
   &:disabled {
-    background: #519ac2 !important;
-    color: #ffffff !important;
     opacity: 0.3;
   }
 }

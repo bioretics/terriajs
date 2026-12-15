@@ -91,11 +91,4 @@
     width: 15px;
     fill: #fff;
   }
-
-  &:hover,
-  &:focus {
-    svg {
-      fill: variables.$color-primary;
-    }
-  }
 }

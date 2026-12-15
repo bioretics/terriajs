@@ -60,5 +60,5 @@ export const EmbedSection: FC<IEmbedSectionProps> = ({ shareUrl }) => {
 };
 
 const Explanation = styled(TextSpan)`
-  opacity: 0.8;
+  color: ${(p) => p.theme.greyLighter};
 `;
