@@ -1,0 +1,438 @@
+/**
+ * RichTextEditor Component Styles
+ *
+ * Its shell is a field (Input.css): border, background, hover, focus ring and
+ * the secondary variant. Inside, its toolbar of plain buttons, its text,
+ * scrolling once it's long, and its footer.
+ */
+
+@layer terria-ds.components {
+  [data-tds="rich-text-editor-shell"] {
+    --terria-ds-rich-text-editor-min-height: 11.25rem;
+    --terria-ds-rich-text-editor-max-height: min(24rem, 50vh);
+
+    display: flex;
+    flex-direction: column;
+    padding: 0;
+    border-radius: var(--terria-ds-radius-lg);
+  }
+
+  /* On a secondary shell's neutral fill, code and separators take the next
+     shade, so they still show */
+  [data-tds="rich-text-editor-shell"][data-tds-variant="secondary"] {
+    --terria-ds-rich-text-code-background: var(--terria-ds-neutral-hover);
+
+    & [data-tds-rich-text-editor-toolbar] > [data-tds="separator"] {
+      --_separator-color: var(--terria-ds-border-color-strong);
+    }
+  }
+
+  /* Plain buttons, close together, with separators between groups */
+  [data-tds="toolbar"][data-tds-rich-text-editor-toolbar] {
+    gap: var(--terria-ds-dimensions-spacing-1);
+    inline-size: auto;
+    padding: var(--terria-ds-dimensions-spacing-2);
+
+    & > [data-tds="separator"][data-orientation="vertical"] {
+      block-size: var(--terria-ds-dimensions-spacing-6);
+      margin-inline: var(--terria-ds-dimensions-spacing-1);
+    }
+  }
+
+  [data-tds="rich-text-editor-toolbar-group"] {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--terria-ds-dimensions-spacing-1);
+    align-items: center;
+  }
+
+  /* The colours, on one row whatever room is left beside the popover: a
+     width that followed where it's placed would place it again */
+  [data-tds="popover-dialog"]:has([data-tds="rich-text-editor-default-color"]) {
+    inline-size: max-content;
+  }
+
+  /* The default: a small swatch in the theme's text colour, or the page's
+     for no highlight, ringed while the text has it */
+  [data-tds="rich-text-editor-default-color"] {
+    flex-shrink: 0;
+    inline-size: var(--terria-ds-dimensions-spacing-6);
+    block-size: var(--terria-ds-dimensions-spacing-6);
+    padding: 0;
+    border: none;
+    border-radius: var(--terria-ds-radius-full);
+    outline: none;
+    background-color: var(--terria-ds-text-foreground);
+    box-shadow: var(--terria-ds-shadow-inner);
+    cursor: pointer;
+
+    /* No highlight: the page's own colour */
+    &[data-tds-default="none"] {
+      background-color: var(--terria-ds-surface-default);
+    }
+
+    &[data-selected] {
+      box-shadow:
+        0 0 0 2px var(--terria-ds-surface-overlay),
+        0 0 0 4px var(--terria-ds-text-foreground);
+    }
+
+    &[data-focus-visible] {
+      box-shadow: var(--terria-ds-shadow-focus-ring);
+
+      /* Shadows are dropped in forced-colors mode; this outline shows there
+         instead */
+      outline: var(--terria-ds-focus-ring-width) solid transparent;
+      outline-offset: var(--terria-ds-focus-ring-offset);
+    }
+
+    /* Forced-colors mode replaces its fill; a border keeps it visible */
+    @media (forced-colors: active) {
+      border: 1px solid ButtonBorder;
+    }
+  }
+
+  /* The menus by a link, a table, an image and a video: a raised surface,
+     as a popover's */
+  :is(
+    [data-tds="rich-text-editor-link-menu"],
+    [data-tds="rich-text-editor-table-menu"],
+    [data-tds="rich-text-editor-image-menu"],
+    [data-tds="rich-text-editor-video-menu"]
+  ) {
+    padding: var(--terria-ds-dimensions-spacing-1);
+    border-radius: var(--terria-ds-radius-lg);
+    background-color: var(--terria-ds-surface-overlay);
+    box-shadow: var(--terria-ds-shadow-overlay);
+  }
+
+  [data-tds="rich-text-editor-link-menu"] {
+    /* The address, cut short when it's long */
+    & [data-tds="link"] {
+      max-inline-size: 16rem;
+      padding-inline: var(--terria-ds-dimensions-spacing-2);
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+  }
+
+  /* A link's, an image's or a video's form, in a toolbar's popover or the
+     menu by what it edits, inset alike in either */
+  :is(
+    [data-tds="rich-text-editor-link-form"],
+    [data-tds="rich-text-editor-image-form"],
+    [data-tds="rich-text-editor-video-form"]
+  ) {
+    inline-size: 18rem;
+    padding: var(--terria-ds-dimensions-spacing-2);
+  }
+
+  [data-tds="popover-dialog"]:has(
+    > :is(
+      [data-tds="rich-text-editor-link-form"],
+      [data-tds="rich-text-editor-image-form"],
+      [data-tds="rich-text-editor-video-form"]
+    )
+  ) {
+    padding: var(--terria-ds-dimensions-spacing-1);
+  }
+
+  /* The table's size grid, inset as the forms are */
+  [data-tds="popover-dialog"]:has([data-tds="rich-text-editor-table-size"]) {
+    padding: var(--terria-ds-dimensions-spacing-3);
+  }
+
+  [data-tds="rich-text-editor-content"] {
+    /* Its menus are placed in it, so they scroll with what they're by */
+    position: relative;
+    flex: 1;
+    max-block-size: var(--terria-ds-rich-text-editor-max-height);
+    overflow-block: auto;
+
+    /* A menu under the last line can make it scroll: its text keeps its width */
+    scrollbar-gutter: stable;
+
+    & [data-tds="rich-text-editor-text"] {
+      min-block-size: var(--terria-ds-rich-text-editor-min-height);
+      padding: var(--terria-ds-dimensions-spacing-3)
+        var(--terria-ds-dimensions-spacing-4);
+      outline: none;
+      white-space: pre-wrap;
+    }
+
+    /* A table that's wider than the text scrolls on its own */
+    & [class~="tableWrapper"] {
+      overflow-inline: auto;
+    }
+
+    & :is(th, td) {
+      position: relative;
+    }
+
+    /* The edge a column resizes by, as the pointer nears it */
+    & .column-resize-handle {
+      /* Over the next cell, which a header row fills */
+      --_handle-layer: 1;
+
+      position: absolute;
+      z-index: var(--_handle-layer);
+      inset-block: 0;
+      inset-inline-end: -2px;
+      inline-size: 4px;
+      background-color: var(--terria-ds-primary);
+      pointer-events: none;
+    }
+
+    /* The text, while the pointer is at a column's edge */
+    & [data-tds="rich-text-editor-text"].resize-cursor {
+      cursor: col-resize;
+    }
+
+    /* An image's caption line: written where it is, its placeholder
+       showing while it's empty, and only shown, empty, while the image is
+       selected or the caption has focus */
+
+    /* A column: its image and caption placed to its alignment */
+    & [data-tds="rich-text-editor-image"] {
+      display: flex;
+      flex-direction: column;
+    }
+
+    & [data-tds="rich-text-editor-image"] figcaption {
+      /* The figure's width, so an empty caption has room for its caret */
+      align-self: stretch;
+      min-block-size: 1lh;
+      outline: none;
+      cursor: text;
+
+      /* Until the caret's in it */
+      &[data-empty]:not([data-editing])::before {
+        color: var(--terria-ds-field-placeholder);
+        content: attr(data-placeholder);
+        pointer-events: none;
+      }
+    }
+
+    &
+      [data-tds="rich-text-editor-image"]:not(
+        [class~="ProseMirror-selectednode"]
+      )
+      figcaption[data-empty]:not([data-editing]) {
+      display: none;
+    }
+
+    /* An image's corners, to resize it by, shown while it's selected */
+    & [data-tds="rich-text-editor-image"] [data-resize-handle*="-"] {
+      --_handle-size: var(--terria-ds-dimensions-spacing-2-5);
+
+      /* Over the image it's at the corner of */
+      --_handle-layer: 1;
+
+      z-index: var(--_handle-layer);
+      inline-size: var(--_handle-size);
+      block-size: var(--_handle-size);
+      margin: calc(var(--_handle-size) / -2);
+      border: var(--terria-ds-field-border-width) solid var(--terria-ds-primary);
+      border-radius: var(--terria-ds-radius-full);
+      background-color: var(--terria-ds-surface-default);
+      visibility: hidden;
+    }
+
+    & [data-tds="rich-text-editor-image"] [data-resize-container] {
+      display: inline-block;
+      position: relative;
+      max-inline-size: 100%;
+    }
+
+    &
+      [data-tds="rich-text-editor-image"][class~="ProseMirror-selectednode"]
+      :is([data-resize-handle], img) {
+      visibility: visible;
+    }
+
+    &
+      [data-tds="rich-text-editor-image"][class~="ProseMirror-selectednode"]
+      img {
+      outline: var(--terria-ds-focus-ring-width) solid var(--terria-ds-primary);
+    }
+
+    /* Its sides: a strip along each, easy to catch, shown by a pill at its
+       middle */
+    &
+      [data-tds="rich-text-editor-image"]
+      :is(
+        [data-resize-handle="left"],
+        [data-resize-handle="right"],
+        [data-resize-handle="top"],
+        [data-resize-handle="bottom"]
+      ) {
+      --_side-size: var(--terria-ds-dimensions-spacing-2);
+      --_pill-length: var(--terria-ds-dimensions-spacing-6);
+      --_pill-width: var(--terria-ds-dimensions-spacing-1);
+
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      visibility: hidden;
+
+      &::after {
+        border: var(--terria-ds-field-border-width) solid
+          var(--terria-ds-primary);
+        border-radius: var(--terria-ds-radius-full);
+        background-color: var(--terria-ds-surface-default);
+        content: "";
+      }
+    }
+
+    &
+      [data-tds="rich-text-editor-image"]
+      :is([data-resize-handle="left"], [data-resize-handle="right"]) {
+      inline-size: var(--_side-size);
+      margin-inline: calc(var(--_side-size) / -2);
+      cursor: ew-resize;
+
+      &::after {
+        inline-size: var(--_pill-width);
+        block-size: var(--_pill-length);
+      }
+    }
+
+    &
+      [data-tds="rich-text-editor-image"]
+      :is([data-resize-handle="top"], [data-resize-handle="bottom"]) {
+      block-size: var(--_side-size);
+      margin-block: calc(var(--_side-size) / -2);
+      cursor: ns-resize;
+
+      &::after {
+        inline-size: var(--_pill-length);
+        block-size: var(--_pill-width);
+      }
+    }
+
+    & [data-resize-handle="top-left"],
+    & [data-resize-handle="bottom-right"] {
+      cursor: nwse-resize;
+    }
+
+    & [data-resize-handle="top-right"],
+    & [data-resize-handle="bottom-left"] {
+      cursor: nesw-resize;
+    }
+
+    /* A selected video is ringed */
+    &
+      [data-tds="rich-text-editor-video"][class~="ProseMirror-selectednode"]
+      iframe {
+      outline: var(--terria-ds-focus-ring-width) solid var(--terria-ds-primary);
+    }
+
+    /* While the text is edited, a click on a video selects it, and the
+       video takes clicks, to play, once it's selected. Where
+       the text is read, it plays as it would anywhere */
+    &
+      [data-tds="rich-text-editor-text"][contenteditable="true"]
+      [data-tds="rich-text-editor-video"]:not(
+        [class~="ProseMirror-selectednode"]
+      ) {
+      cursor: pointer;
+
+      & iframe {
+        pointer-events: none;
+      }
+    }
+
+    /* Cells selected together, across a table */
+    & [class~="selectedCell"] {
+      background-color: color-mix(
+        in oklch,
+        var(--terria-ds-primary) 15%,
+        transparent
+      );
+    }
+
+    /* The placeholder, on the empty first paragraph */
+    &
+      [data-tds="rich-text-editor-text"]
+      > p.is-editor-empty:first-child::before {
+      content: attr(data-placeholder);
+      float: inline-start;
+      block-size: 0;
+      color: var(--terria-ds-field-placeholder);
+      pointer-events: none;
+    }
+  }
+
+  [data-tds="rich-text-editor-shell"][data-disabled]
+    [data-tds="rich-text-editor-text"] {
+    cursor: not-allowed;
+  }
+
+  [data-tds="rich-text-editor-footer"] {
+    display: flex;
+    gap: var(--terria-ds-dimensions-spacing-2);
+    align-items: center;
+    justify-content: space-between;
+    padding: var(--terria-ds-dimensions-spacing-2)
+      var(--terria-ds-dimensions-spacing-3);
+    color: var(--terria-ds-text-muted);
+    font-size: var(--terria-ds-dimensions-font-text-xs);
+    line-height: var(--terria-ds-dimensions-leading-text-sm);
+  }
+
+  /* A lone count sits at the end, as the footer's hint would sit at its
+     start */
+  [data-tds="rich-text-editor-character-count"] {
+    margin-inline-start: auto;
+    font-variant-numeric: tabular-nums;
+
+    &[data-tds-over-limit] {
+      color: var(--terria-ds-danger);
+    }
+  }
+
+  /* The grid a table's size is drawn on: the cells up to the chosen one
+     filled */
+  [data-tds="rich-text-editor-table-size"] {
+    --_cell-size: var(--terria-ds-dimensions-spacing-4);
+
+    display: grid;
+    gap: var(--terria-ds-dimensions-spacing-0-5);
+
+    & [role="row"] {
+      display: flex;
+      gap: var(--terria-ds-dimensions-spacing-0-5);
+    }
+
+    & button {
+      inline-size: var(--_cell-size);
+      block-size: var(--_cell-size);
+      padding: 0;
+      border: var(--terria-ds-field-border-width) solid
+        var(--terria-ds-field-border);
+      border-radius: var(--terria-ds-dimensions-radius-rounded-sm);
+      outline: none;
+      background-color: var(--terria-ds-surface-default);
+      cursor: pointer;
+
+      &[data-tds-selected] {
+        border-color: var(--terria-ds-primary);
+        background-color: color-mix(
+          in oklch,
+          var(--terria-ds-primary) 20%,
+          transparent
+        );
+      }
+
+      &:focus-visible {
+        box-shadow: var(--terria-ds-shadow-focus-ring);
+
+        /* Shadows are dropped in forced-colors mode; this outline shows
+           there instead */
+        outline: var(--terria-ds-focus-ring-width) solid transparent;
+        outline-offset: var(--terria-ds-focus-ring-offset);
+      }
+    }
+  }
+}
