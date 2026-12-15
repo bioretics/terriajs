@@ -1,7 +1,6 @@
 import { runInAction } from "mobx";
 import SceneMode from "terriajs-cesium/Source/Scene/SceneMode";
 import TerriaViewer from "../ViewModels/TerriaViewer";
-import { keyFromSelector } from "i18next";
 
 enum ViewerMode {
   Cesium = "cesium",
@@ -9,86 +8,69 @@ enum ViewerMode {
   Leaflet = "leaflet"
 }
 
-export const MapViewers = Object.seal({
-  "3d": {
-    viewerMode: ViewerMode.Cesium,
-    terrain: true,
-    label: keyFromSelector(
-      ($) => $.settingPanel.viewerModeLabels.CesiumTerrain
-    ),
-    available: true
-  },
-  "3dsmooth": {
-    viewerMode: ViewerMode.Cesium,
-    terrain: false,
-    label: keyFromSelector(
-      ($) => $.settingPanel.viewerModeLabels.CesiumEllipsoid
-    ),
-    available: true
-  },
-  "2dcesium": {
-    viewerMode: ViewerMode.Cesium2D,
-    terrain: false,
-    label: keyFromSelector(($) => $.settingPanel.viewerModeLabels.Cesium2D),
-    available: true
-  },
-  "2d": {
-    viewerMode: ViewerMode.Leaflet,
-    terrain: false,
-    label: keyFromSelector(($) => $.settingPanel.viewerModeLabels.Leaflet),
-    available: true
-  }
-});
+/** The map's view modes: 3D with terrain, smooth 3D, Cesium 2D and Leaflet */
+export const MAP_VIEW_MODES = Object.freeze([
+  "3d",
+  "3dsmooth",
+  "2dcesium",
+  "2d"
+] as const);
 
-export type MapViewersKey = keyof typeof MapViewers;
+export type MapViewMode = (typeof MAP_VIEW_MODES)[number];
 
-export const isViewerMode = (mode: string): mode is keyof typeof MapViewers =>
-  mode in MapViewers;
-
-export function setViewerMode(
-  viewerMode: keyof typeof MapViewers,
-  viewer: TerriaViewer
-): void {
-  runInAction(() => {
-    if (viewerMode === "3d" || viewerMode === "3dsmooth") {
-      viewer.viewerMode = ViewerMode.Cesium;
-      viewer.viewerOptions.useTerrain = viewerMode === "3d";
-      if (viewer.terria.cesium) {
-        viewer.terria.cesium.scene.mode = SceneMode.SCENE3D;
-      }
-    } else if (viewerMode === "2dcesium") {
-      viewer.viewerMode = ViewerMode.Cesium2D;
-      viewer.viewerOptions.useTerrain = false;
-      if (viewer.terria.cesium) {
-        viewer.terria.cesium.scene.mode = SceneMode.SCENE2D;
-        // Morphing from 3D does not clamp the orthographic frustum to the 2D
-        // max zoom; a zero zoom applies Cesium's existing zoom2D clamp.
-        viewer.terria.cesium.scene.camera.zoomIn(0);
-      }
-    } else if (viewerMode === "2d") {
-      viewer.viewerMode = ViewerMode.Leaflet;
-    } else {
-      console.error(
-        `Trying to select ViewerMode ${viewerMode} that doesn't exist`
-      );
-    }
-  });
-}
+export const isViewerMode = (mode: string): mode is MapViewMode =>
+  (MAP_VIEW_MODES as readonly string[]).includes(mode);
 
 /**
  * Returns the viewer type for the given viewer mode
  *
- * @param viewerMode 3d, 3dsmooth or 2d
+ * @param viewerMode A map view mode
  */
 export function getViewerType(viewerMode: string): ViewerMode | undefined {
-  // Note:
-  // There is small naming ambiguity here
-  // ViewerMode can either mean Leaflet|Cesium|NoViewer or 3d|3dsmooth|2d
-  // The 3d|2d sense of viewermode is used in APIs, for eg to set preference in localStorage
-  // So I think we should rename Leaflet|Cesium... as viewerType instead!
-  if (isViewerMode(viewerMode)) {
-    return MapViewers[viewerMode].viewerMode;
+  // ViewerMode can either mean Leaflet|Cesium, the viewer's type, or
+  // 3d|3dsmooth|2d, the view mode APIs use, for example to store the
+  // preference in localStorage
+  if (!isViewerMode(viewerMode)) {
+    return undefined;
   }
+  switch (viewerMode) {
+    case "2d":
+      return ViewerMode.Leaflet;
+    case "2dcesium":
+      return ViewerMode.Cesium2D;
+    default:
+      return ViewerMode.Cesium;
+  }
+}
+
+export function setViewerMode(
+  viewerMode: MapViewMode,
+  viewer: TerriaViewer
+): void {
+  // Callers outside terriajs may not have the types to stop a wrong mode
+  const viewerType = getViewerType(viewerMode);
+  if (!viewerType) {
+    console.error(
+      `Trying to select ViewerMode ${viewerMode} that doesn't exist`
+    );
+    return;
+  }
+  runInAction(() => {
+    viewer.viewerMode = viewerType;
+    if (viewerType === ViewerMode.Cesium) {
+      viewer.viewerOptions.useTerrain = viewerMode === "3d";
+      if (viewer.terria.cesium) {
+        viewer.terria.cesium.scene.mode = SceneMode.SCENE3D;
+      }
+    } else if (viewerType === ViewerMode.Cesium2D) {
+      viewer.viewerOptions.useTerrain = false;
+      if (viewer.terria.cesium) {
+        viewer.terria.cesium.scene.mode = SceneMode.SCENE2D;
+        // A zero zoom applies Cesium's existing 2D max-zoom clamp.
+        viewer.terria.cesium.scene.camera.zoomIn(0);
+      }
+    }
+  });
 }
 
 export default ViewerMode;
