@@ -22,6 +22,7 @@ import Cesium3DTileColorBlendMode from "terriajs-cesium/Source/Scene/Cesium3DTil
 import Cesium3DTileFeature from "terriajs-cesium/Source/Scene/Cesium3DTileFeature";
 import Cesium3DTilePointFeature from "terriajs-cesium/Source/Scene/Cesium3DTilePointFeature";
 import Cesium3DTileset from "terriajs-cesium/Source/Scene/Cesium3DTileset";
+import EdgeDisplayMode from "terriajs-cesium/Source/Scene/EdgeDisplayMode";
 import AbstractConstructor from "../Core/AbstractConstructor";
 import { JsonObject, isJsonObject } from "../Core/Json";
 import {
@@ -95,6 +96,17 @@ class Cesium3dTilesLoadableStratum extends LoadableStratum(
 }
 
 StratumOrder.addLoadStratum(Cesium3dTilesLoadableStratum.stratumName);
+
+function edgeDisplayModeFromName(
+  name: string | undefined
+): (typeof EdgeDisplayMode)[keyof typeof EdgeDisplayMode] | undefined {
+  if (!isDefined(name)) {
+    return undefined;
+  }
+  const key = name as keyof typeof EdgeDisplayMode;
+  const mode = EdgeDisplayMode[key];
+  return mode !== undefined ? mode : undefined;
+}
 
 type BaseType = Model<Cesium3dTilesTraits>;
 
@@ -202,9 +214,10 @@ function Cesium3dTilesMixin<T extends AbstractConstructor<BaseType>>(Base: T) {
       return Promise.resolve(resource).then((resource) => {
         if (resource === undefined) return;
 
-        const tilesetPromise = Cesium3DTileset.fromUrl(resource, {
-          ...this.optionsObj
-        });
+        const tilesetPromise = Cesium3DTileset.fromUrl(
+          resource,
+          this.cesium3dTilesetConstructorOptions()
+        );
         return tilesetPromise.then((tileset) => {
           // Hackily turn the Cesium3DTileset into an ObservableCesium3DTileset
           const anyTileset: any = tileset;
@@ -329,6 +342,11 @@ function Cesium3dTilesMixin<T extends AbstractConstructor<BaseType>>(Base: T) {
       if (colorBlendMode !== undefined)
         this.tileset.colorBlendMode = colorBlendMode;
       this.tileset.colorBlendAmount = this.colorBlendAmount;
+
+      const edgeDisplayMode = this.resolvedEdgeDisplayMode();
+      if (edgeDisplayMode !== undefined) {
+        this.tileset.edgeDisplayMode = edgeDisplayMode;
+      }
       if (this.lightColor)
         this.tileset.lightColor = Cartesian3.fromArray(this.lightColor.slice());
 
@@ -432,6 +450,29 @@ function Cesium3dTilesMixin<T extends AbstractConstructor<BaseType>>(Base: T) {
         Object.keys(OptionsTraits.traits).forEach((name) => {
           options[name] = (this.options as any)[name];
         });
+      }
+      return options;
+    }
+
+    /**
+     * Resolves edge display mode for Cesium, preferring the top-level trait over
+     * `options.edgeDisplayMode`.
+     */
+    private resolvedEdgeDisplayMode():
+      | (typeof EdgeDisplayMode)[keyof typeof EdgeDisplayMode]
+      | undefined {
+      const name =
+        this.edgeDisplayMode ?? this.options?.edgeDisplayMode ?? undefined;
+      return edgeDisplayModeFromName(name);
+    }
+
+    private cesium3dTilesetConstructorOptions() {
+      const options = { ...this.optionsObj };
+      const edgeDisplayMode = this.resolvedEdgeDisplayMode();
+      if (edgeDisplayMode !== undefined) {
+        options.edgeDisplayMode = edgeDisplayMode;
+      } else {
+        delete options.edgeDisplayMode;
       }
       return options;
     }

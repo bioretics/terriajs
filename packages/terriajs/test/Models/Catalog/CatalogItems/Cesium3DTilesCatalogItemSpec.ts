@@ -12,6 +12,7 @@ import Cesium3DTileContent from "terriajs-cesium/Source/Scene/Cesium3DTileConten
 import Cesium3DTileFeature from "terriajs-cesium/Source/Scene/Cesium3DTileFeature";
 import Cesium3DTileset from "terriajs-cesium/Source/Scene/Cesium3DTileset";
 import Cesium3DTileStyle from "terriajs-cesium/Source/Scene/Cesium3DTileStyle";
+import EdgeDisplayMode from "terriajs-cesium/Source/Scene/EdgeDisplayMode";
 import ShadowMode from "terriajs-cesium/Source/Scene/ShadowMode";
 import Cesium3DTilesCatalogItem from "../../../../lib/Models/Catalog/CatalogItems/Cesium3DTilesCatalogItem";
 import CommonStrata from "../../../../lib/Models/Definition/CommonStrata";
@@ -235,6 +236,35 @@ describe("Cesium3DTilesCatalogItemSpec", function () {
               expect(tileset.colorBlendMode).toBe(
                 Cesium3DTileColorBlendMode.REPLACE
               );
+            });
+          });
+
+          it("sets the edge display mode", function () {
+            runInAction(() => {
+              item.setTrait(
+                "definition",
+                "edgeDisplayMode",
+                "SURFACES_AND_EDGES"
+              );
+              const tileset = item.mapItems[0] as Cesium3DTileset;
+              expect(tileset.edgeDisplayMode).toBe(
+                EdgeDisplayMode.SURFACES_AND_EDGES
+              );
+            });
+          });
+
+          it("prefers the top-level edge display mode over options", function () {
+            runInAction(() => {
+              item.setTrait("definition", "edgeDisplayMode", "EDGES_ONLY");
+              item.setTrait(
+                "definition",
+                "options",
+                createStratumInstance(OptionsTraits, {
+                  edgeDisplayMode: "SURFACES_AND_EDGES"
+                })
+              );
+              const tileset = item.mapItems[0] as Cesium3DTileset;
+              expect(tileset.edgeDisplayMode).toBe(EdgeDisplayMode.EDGES_ONLY);
             });
           });
 

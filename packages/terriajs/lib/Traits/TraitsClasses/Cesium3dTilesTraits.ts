@@ -239,6 +239,14 @@ export class OptionsTraits extends ModelTraits {
       "Optimization option. Whether to cull tiles using the union of their children bounding volumes. Note: this is only read once, when the tileset is first created - it cannot be changed on an already-loaded tileset without reloading it."
   })
   cullWithChildrenBounds?: boolean;
+
+  @primitiveTrait({
+    type: "string",
+    name: "Edge display mode",
+    description:
+      "Controls how edges from the EXT_mesh_primitive_edge_visibility glTF extension are rendered. Acceptable values are SURFACES_ONLY, SURFACES_AND_EDGES and EDGES_ONLY as defined in the Cesium documentation. Tile content without the extension is unaffected. The top-level edgeDisplayMode trait takes precedence over this options value when both are set."
+  })
+  edgeDisplayMode?: string;
 }
 
 export default class Cesium3DTilesTraits extends mixTraits(
@@ -320,4 +328,12 @@ export default class Cesium3DTilesTraits extends mixTraits(
       "When true allows draping imagery on top of this tileset. Imagery items appearing above this catalog item in the workbench will be draped on top of the tileset."
   })
   drapeImagery?: boolean = false;
+
+  @primitiveTrait({
+    name: "Edge display mode",
+    type: "string",
+    description:
+      "Controls how edges from the EXT_mesh_primitive_edge_visibility glTF extension are rendered relative to surface geometry. Acceptable values are SURFACES_ONLY (default), SURFACES_AND_EDGES and EDGES_ONLY as defined in the Cesium documentation — https://cesium.com/learn/cesiumjs/ref-doc/Cesium3DTileset.html#edgeDisplayMode. Primitives that do not declare the extension are unaffected, so most global building tilesets will look the same in every mode. This uses an experimental part of the glTF specification."
+  })
+  edgeDisplayMode?: string;
 }
