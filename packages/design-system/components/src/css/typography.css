@@ -120,6 +120,97 @@
     --terria-ds-flow-space: 1.5em;
   }
 
+  /* Rich text as it was written, in an editor and wherever it's shown: list
+     markers, inline code and preformatted blocks. With tds-flow for the
+     space between its blocks */
+  .tds-rich-text {
+    overflow-wrap: anywhere;
+
+    & ul:not([role="list"]) {
+      list-style: disc;
+    }
+
+    & ol:not([role="list"]) {
+      list-style: decimal;
+    }
+
+    & :not(pre) > code {
+      padding: 0.1em 0.3em;
+      border-radius: var(--terria-ds-radius-sm);
+      background-color: var(
+        --terria-ds-rich-text-code-background,
+        var(--terria-ds-neutral)
+      );
+      font-size: var(--terria-ds-dimensions-font-text-sm);
+    }
+
+    /* Images keep within the text's width, at their own shape; a caption
+       sits under its image */
+    & img {
+      max-inline-size: 100%;
+      block-size: auto;
+    }
+
+    & figure {
+      margin-inline: 0;
+    }
+
+    /* A captioned image flows in its figure's line, so the figure's text
+       alignment places it, as the editor does */
+    & figure > img {
+      display: inline-block;
+      vertical-align: top;
+    }
+
+    /* A video fills the width, at its own shape */
+    & iframe {
+      display: block;
+      inline-size: 100%;
+      block-size: auto;
+      aspect-ratio: 16 / 9;
+      border: none;
+    }
+
+    & figcaption {
+      margin-block-start: var(--terria-ds-dimensions-spacing-1);
+      color: var(--terria-ds-text-muted);
+      font-size: var(--terria-ds-dimensions-font-text-sm);
+    }
+
+    /* Tables fill the width, their cells ruled, the header row filled */
+    & table {
+      inline-size: 100%;
+      border-collapse: collapse;
+      table-layout: fixed;
+    }
+
+    & :is(th, td) {
+      padding: var(--terria-ds-dimensions-spacing-2)
+        var(--terria-ds-dimensions-spacing-3);
+      border: var(--terria-ds-field-border-width) solid
+        var(--terria-ds-border-color-default);
+      text-align: start;
+      vertical-align: top;
+    }
+
+    & th {
+      background-color: var(--terria-ds-neutral);
+      font-weight: var(--terria-ds-font-semi-bold);
+    }
+
+    & pre {
+      margin-inline: 0;
+      padding: var(--terria-ds-dimensions-spacing-3);
+      border-radius: var(--terria-ds-radius-md);
+      background-color: var(
+        --terria-ds-rich-text-code-background,
+        var(--terria-ds-neutral)
+      );
+      font-size: var(--terria-ds-dimensions-font-text-sm);
+      white-space: pre-wrap;
+    }
+  }
+
   /* Body sizes, for supporting and dense text */
   .tds-body {
     font-size: var(--terria-ds-dimensions-font-text-base);
