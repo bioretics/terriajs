@@ -15,6 +15,11 @@
   a {
     @include mixins.link(variables.$feature-info-bg);
   }
+
+  textarea::placeholder {
+    color: variables.$text-light;
+    opacity: 1;
+  }
 }
 
 .is-collapsed {
