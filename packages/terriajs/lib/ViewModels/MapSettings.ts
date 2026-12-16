@@ -1,4 +1,4 @@
-import i18next from "i18next";
+import i18next, { keyFromSelector } from "i18next";
 import { action } from "mobx";
 import SplitDirection from "terriajs-cesium/Source/Scene/SplitDirection";
 import CatalogMemberMixin from "../ModelMixins/CatalogMemberMixin";
@@ -34,8 +34,19 @@ export const baseMapName = (baseMap: MappableMixin.Instance): string =>
   (CatalogMemberMixin.isMixedInto(baseMap) ? baseMap.name : undefined) ?? "";
 
 // The short name of a map mode, 3D or 2D, in the user's language
-const modeName = (mode: ViewerMode): string =>
-  i18next.t(($) => $.settingPanel.mapModeNames[mode]);
+const modeNameKeys = {
+  [ViewerMode.Cesium]: keyFromSelector(
+    ($) => $.settingPanel.mapModeNames.cesium
+  ),
+  [ViewerMode.Cesium2D]: keyFromSelector(
+    ($) => $.settingPanel.mapModeNames.cesium2d
+  ),
+  [ViewerMode.Leaflet]: keyFromSelector(
+    ($) => $.settingPanel.mapModeNames.leaflet
+  )
+} satisfies Record<ViewerMode, unknown>;
+
+const modeName = (mode: ViewerMode): string => i18next.t(modeNameKeys[mode]);
 
 const saveBaseMapPreference = (
   terria: Terria,
