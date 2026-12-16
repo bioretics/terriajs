@@ -35,6 +35,7 @@ import createStratumInstance from "../../Definition/createStratumInstance";
 import LoadableStratum from "../../Definition/LoadableStratum";
 import { BaseModel, ModelConstructorParameters } from "../../Definition/Model";
 import StratumFromTraits from "../../Definition/StratumFromTraits";
+import TimeStepTransition from "../../TimeStepTransition";
 import proxyCatalogItemUrl from "../proxyCatalogItemUrl";
 import { ServiceProvider } from "./OwsInterfaces";
 import WebMapTileServiceCapabilities, {
@@ -523,9 +524,17 @@ class WebMapTileServiceCatalogItem extends MappableMixin(
 
   static readonly type = "wmts";
 
+  /** Keeps the previous time step on screen until the new one has loaded, then cross-fades */
+  private readonly timeStepTransition: TimeStepTransition;
+
   constructor(...args: ModelConstructorParameters) {
     super(...args);
     makeObservable(this);
+    this.timeStepTransition = TimeStepTransition.whileMapItemsObserved(this, {
+      current: () => this._currentImageryParts,
+      time: () => this.currentDiscreteJulianDate?.toString(),
+      settings: () => this.crossFade
+    });
   }
 
   get type() {
@@ -974,20 +983,8 @@ class WebMapTileServiceCatalogItem extends MappableMixin(
 
   @computed
   get mapItems(): MapItem[] {
-    const result: MapItem[] = [];
-
-    const current = this._currentImageryParts;
-    if (current) {
-      result.push(current);
-    }
-
-    // Only present while animating on the timeline (there is a next time).
-    const next = this._nextImageryParts;
-    if (next) {
-      result.push(next);
-    }
-
-    return result;
+    // The next time step is only present while animating on the timeline
+    return this.timeStepTransition.mapItems(this._nextImageryParts);
   }
 
   protected get defaultGetCapabilitiesUrl(): string | undefined {
