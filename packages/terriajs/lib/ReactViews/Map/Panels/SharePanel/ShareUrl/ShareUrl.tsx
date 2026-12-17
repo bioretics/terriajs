@@ -194,7 +194,7 @@ export const ShareUrl = forwardRef<
 });
 
 const Explanation = styled(TextSpan)`
-  opacity: 0.8;
+  color: ${(p) => p.theme.greyLighter};
 `;
 
 const PrintButton = styled(Button)`

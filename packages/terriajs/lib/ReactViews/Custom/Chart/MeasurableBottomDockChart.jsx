@@ -32,6 +32,7 @@ import Dropdown from "../../Generic/Dropdown";
 import MeasurablePanelManager from "../MeasurablePanelManager";
 import { terriaTheme } from "../../StandardUserInterface";
 import html2canvas from "html2canvas";
+import i18next from "i18next";
 import downloadChartPoints from "./downloadChartPoints";
 
 const chartMinWidth = 110;
@@ -583,7 +584,8 @@ class Chart extends React.Component {
               display: "flex",
               alignItems: "center",
               gap: 8,
-              marginTop: 8
+              marginTop: 8,
+              marginLeft: 8
             }}
           >
             <div
@@ -597,7 +599,7 @@ class Chart extends React.Component {
                 onClick={this.downloadChart}
                 disabled={this.isDownloading}
               >
-                Download image
+                {i18next.t(($) => $.elevationChart.downloadImage)}
               </button>
               <Dropdown
                 theme={{ button: Styles.downloadButton }}
@@ -611,7 +613,7 @@ class Chart extends React.Component {
                   this.downloadPoints(option.name.toLowerCase());
                 }}
               >
-                Download points ▾
+                {i18next.t(($) => $.elevationChart.downloadPoints)} ▾
               </Dropdown>
             </div>
             <Legends width={this.plotWidth} chartItems={this.chartItems} />

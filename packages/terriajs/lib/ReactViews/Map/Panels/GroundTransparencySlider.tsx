@@ -43,6 +43,7 @@ const GroundTransparencySlider: FC = observer(() => {
           <Slider
             min={0}
             max={100}
+            ariaLabelForHandle={t(($) => $.settingPanel.groundTransparency)}
             value={Math.round(terria.globeTranslucency * 100)}
             onChange={changeTransparency}
             css={`

@@ -571,6 +571,7 @@ class StoryBuilder extends Component<
               padding: 15px;
             `}
             onClick={this.hideStoryBuilder}
+            aria-label={t(($) => $.general.close)}
           >
             <StyledIcon
               styledWidth={"16px"}

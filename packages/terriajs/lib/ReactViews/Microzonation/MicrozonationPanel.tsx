@@ -357,6 +357,8 @@ const MicrozonationPanel: React.FC<Props> = observer((props) => {
             padding: 15px;
           `}
           onClick={closePanel}
+          title={t(($) => $.general.close)}
+          aria-label={t(($) => $.general.close)}
         >
           <StyledIcon
             styledWidth={"16px"}
@@ -386,10 +388,14 @@ const MicrozonationPanel: React.FC<Props> = observer((props) => {
 
         <div className={Styles.filterGrid}>
           <div className={Styles.field}>
-            <label className={Styles.fieldLabel}>
+            <label
+              className={Styles.fieldLabel}
+              htmlFor="microzonation-filter-province"
+            >
               {t(($) => $.microzonation.province)}
             </label>
             <Select
+              id="microzonation-filter-province"
               value={filters.province}
               onChange={(event: React.ChangeEvent<HTMLSelectElement>) => {
                 const value = event.target.value;
@@ -406,10 +412,14 @@ const MicrozonationPanel: React.FC<Props> = observer((props) => {
             </Select>
           </div>
           <div className={Styles.field}>
-            <label className={Styles.fieldLabel}>
+            <label
+              className={Styles.fieldLabel}
+              htmlFor="microzonation-filter-municipality"
+            >
               {t(($) => $.microzonation.municipality)}
             </label>
             <Select
+              id="microzonation-filter-municipality"
               value={filters.municipality}
               onChange={(event: React.ChangeEvent<HTMLSelectElement>) => {
                 const value = event.target.value;
@@ -426,10 +436,14 @@ const MicrozonationPanel: React.FC<Props> = observer((props) => {
             </Select>
           </div>
           <div className={Styles.field}>
-            <label className={Styles.fieldLabel}>
+            <label
+              className={Styles.fieldLabel}
+              htmlFor="microzonation-filter-microzonation"
+            >
               {t(($) => $.microzonation.microzonation)}
             </label>
             <Select
+              id="microzonation-filter-microzonation"
               value={filters.microzonation}
               onChange={(event: React.ChangeEvent<HTMLSelectElement>) => {
                 const value = event.target.value;
@@ -446,10 +460,14 @@ const MicrozonationPanel: React.FC<Props> = observer((props) => {
             </Select>
           </div>
           <div className={Styles.field}>
-            <label className={Styles.fieldLabel}>
+            <label
+              className={Styles.fieldLabel}
+              htmlFor="microzonation-filter-cle"
+            >
               {t(($) => $.microzonation.cle)}
             </label>
             <Select
+              id="microzonation-filter-cle"
               value={filters.cle}
               onChange={(event: React.ChangeEvent<HTMLSelectElement>) => {
                 const value = event.target.value;

@@ -66,6 +66,7 @@ const CoordsText = (props: ICoordsTextProps) => {
       <Box>
         <Input
           title={props.tooltip}
+          aria-label={props.title}
           className={Styles.shareUrlfield}
           dark
           large
@@ -93,12 +94,12 @@ const CoordsText = (props: ICoordsTextProps) => {
           />
         </Button>
         <Button
+          primary
           title={t(($) => $.coordsPanel.centerMaptooltip)}
           css={`
             width: 35px;
             border-radius: 2px;
             margin: 2px;
-            background: #519ac2;
           `}
           disabled={!props.isCartographic}
           onClick={props.moveTo}
@@ -168,6 +169,7 @@ const SrsSelection = (props: ISrsSelectionProps) => {
           setSrs(conversionList[parseInt(e.target.value, 10)]);
         }}
         title={props.tooltip}
+        aria-label={props.title}
       >
         {conversionList.map((conv, index) => {
           return (
