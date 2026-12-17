@@ -43,4 +43,30 @@ describe("BadgeBar", function () {
     await nextFrames();
     expect(label).toBeVisible();
   });
+
+  it("shows the labels again when they become short enough to fit", async function () {
+    const viewState = new ViewState({ terria: new Terria() });
+    const bar = (label: string) => (
+      <div style={{ width: "200px" }}>
+        <BadgeBar label="Data">
+          <button>
+            <TextSpan>{label}</TextSpan>
+          </button>
+          <button>
+            <TextSpan>B</TextSpan>
+          </button>
+        </BadgeBar>
+      </div>
+    );
+    const { rerender } = renderWithContexts(
+      bar("A label far too long to fit in the bar"),
+      viewState
+    );
+    await nextFrames();
+    expect(screen.getByText("B")).not.toBeVisible();
+
+    rerender(bar("Short"));
+    await nextFrames();
+    expect(screen.getByText("Short")).toBeVisible();
+  });
 });

@@ -1,4 +1,12 @@
-import { ReactNode, FC, useEffect, useRef, useState } from "react";
+import {
+  ReactNode,
+  FC,
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState
+} from "react";
 import { useTheme } from "styled-components";
 import { TextSpan } from "../Styled/Text";
 import Box from "../Styled/Box";
@@ -13,19 +21,28 @@ const BadgeBar: FC<IProps> = (props: IProps) => {
   const rowRef = useRef<HTMLDivElement>(null);
   const [compact, setCompact] = useState(false);
 
+  // Measure the width the labels need by showing them for the length of a
+  // synchronous layout read, so the measurement never depends on whether they
+  // are currently hidden and nothing is painted in between.
+  const updateCompact = useCallback(() => {
+    const row = rowRef.current;
+    if (!row) return;
+    row.dataset.measuring = "true";
+    const labelsWidth = row.scrollWidth;
+    delete row.dataset.measuring;
+    setCompact(row.clientWidth < labelsWidth);
+  }, []);
+
+  // The labels can change on any render (e.g. "Expand all" / "Collapse all").
+  useLayoutEffect(updateCompact);
+
   useEffect(() => {
     const row = rowRef.current;
     if (!row) return;
-    let labelsWidth = 0;
-    let isCompact = false;
-    const observer = new ResizeObserver(() => {
-      if (!isCompact) labelsWidth = row.scrollWidth;
-      isCompact = row.clientWidth < labelsWidth;
-      setCompact(isCompact);
-    });
+    const observer = new ResizeObserver(updateCompact);
     [row, ...Array.from(row.children)].forEach((el) => observer.observe(el));
     return () => observer.disconnect();
-  }, []);
+  }, [updateCompact]);
 
   return (
     <Box
@@ -54,7 +71,11 @@ const BadgeBar: FC<IProps> = (props: IProps) => {
         styledWidth="100%"
         css={`
           justify-content: space-between;
-          ${compact ? `${TextSpan} { display: none; }` : ""}
+          ${
+            compact
+              ? `&:not([data-measuring]) ${TextSpan} { display: none; }`
+              : ""
+          }
         `}
       >
         {props.children}
