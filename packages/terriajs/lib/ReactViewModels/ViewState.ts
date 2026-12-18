@@ -1010,6 +1010,9 @@ export default class ViewState {
   @action
   closeMeasurablePanel() {
     const sourceId = this.measurablePanelSourceItemId;
+    this.terria.measurableGeometryManager.forEach((manager) =>
+      manager.abortPendingSampling()
+    );
     this.measurablePanelIsVisible = false;
     this.mobileMeasureToolsButtonVisible = false;
     this.measurablePanelSourceItemId = undefined;

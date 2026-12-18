@@ -302,6 +302,20 @@ describe("ViewState", function () {
       expect(viewState.getMeasurableGeomSnapshot("layer-a")).toBeUndefined();
     });
 
+    it("does not reopen after closing while geometry sampling is pending", async function () {
+      measureOn("layer-a");
+      const manager = terria.measurableGeometryManager[0];
+      manager.sampleFromCartographics([
+        carto(11.36, 44.51),
+        carto(11.37, 44.52)
+      ]);
+
+      viewState.closeMeasurablePanel();
+      await new Promise((resolve) => setTimeout(resolve, 0));
+
+      expect(viewState.measurablePanelIsVisible).toBe(false);
+    });
+
     it("keeps the snapshot while another panel is still showing that item", function () {
       measureOn("layer-a");
       runInAction(() => {
