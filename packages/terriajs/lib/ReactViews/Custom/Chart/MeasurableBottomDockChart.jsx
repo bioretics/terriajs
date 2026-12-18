@@ -496,7 +496,7 @@ class Chart extends React.Component {
       this.setZoomedXScale(undefined);
       this.setMouseCoords(undefined);
       this.setForcedPoint(undefined);
-      this.zoomXRef.current?.resetZoom();
+      this.zoomXRef.current?.resetZoom(this.initialXScale);
       this.chartPoint = { current: undefined };
     }
 

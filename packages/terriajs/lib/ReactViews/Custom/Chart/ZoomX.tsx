@@ -20,7 +20,7 @@ interface Props {
 }
 
 export interface ZoomXHandle {
-  resetZoom: () => void;
+  resetZoom: (initialScale: XScale) => void;
 }
 
 const ZoomX = forwardRef<ZoomXHandle, Props>(function ZoomX(
@@ -54,8 +54,9 @@ const ZoomX = forwardRef<ZoomXHandle, Props>(function ZoomX(
     initialScaleRef.current = initialScale;
   }, [initialScale]);
 
-  const resetZoom = useCallback(() => {
+  const resetZoom = useCallback((scale: XScale) => {
     if (!selectionRef.current || !zoomBehaviorRef.current) return;
+    initialScaleRef.current = scale;
     selectionRef.current.call(
       (zoomBehaviorRef.current as never as any).transform,
       zoomIdentity

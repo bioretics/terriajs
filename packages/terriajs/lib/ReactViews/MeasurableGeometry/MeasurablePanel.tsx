@@ -124,7 +124,6 @@ const MeasurablePanel = observer((props: Props) => {
   });
 
   const toggleChart = action(() => {
-    terria.measurableGeometryManager[terria.measurableGeometryIndex].resample();
     viewState.measurableChartIsVisible = !viewState.measurableChartIsVisible;
   });
 
@@ -390,7 +389,11 @@ const MeasurablePanel = observer((props: Props) => {
       const timeoutId = setTimeout(() => {
         runInAction(() => {
           terria.measurableGeomList.forEach((geom, index) => {
-            if (geom?.stopPoints && geom.stopPoints.length > 0) {
+            if (
+              geom?.stopPoints &&
+              geom.stopPoints.length > 0 &&
+              !geom.isPointAdding
+            ) {
               terria.measurableGeometryManager[index]?.resample(index);
             }
           });
