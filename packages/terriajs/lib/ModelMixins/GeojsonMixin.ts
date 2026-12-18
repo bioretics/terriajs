@@ -2697,7 +2697,7 @@ export function getStyleReactiveDependencies(item: GeoJsonMixin.Instance) {
 }
 
 /** Dependencies of protomaps paint rules, other than time */
-function getStyleDependencies(item: GeoJsonMixin.Instance) {
+export function getStyleDependencies(item: GeoJsonMixin.Instance) {
   return [
     item.useTableStylingAndProtomaps,
     item.readyData,
