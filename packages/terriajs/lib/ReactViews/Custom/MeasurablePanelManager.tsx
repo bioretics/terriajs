@@ -93,9 +93,8 @@ export default class MeasurablePanelManager {
           heightReference: isCesium2D
             ? HeightReference.NONE
             : HeightReference.CLAMP_TO_GROUND,
-          eyeOffset: isCesium2D
-            ? Cartesian3.ZERO
-            : new Cartesian3(0.0, 0.0, 50.0)
+          eyeOffset: Cartesian3.ZERO,
+          disableDepthTestDistance: Number.POSITIVE_INFINITY
         }
       })
     );
