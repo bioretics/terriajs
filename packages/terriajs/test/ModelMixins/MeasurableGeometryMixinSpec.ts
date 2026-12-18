@@ -239,6 +239,15 @@ describe("MeasurableGeometryMixin", function () {
       expect(terria.measurableGeomList[1].pathNotes).toEqual("second");
     });
 
+    it("samples multiple indexed paths independently", async function () {
+      item.asPath([carto(11.34, 44.49), carto(11.35, 44.5)], "first", 0);
+      item.asPath([carto(11.36, 44.51), carto(11.37, 44.52)], "second", 1);
+      await flushSampling();
+
+      expect(terria.measurableGeomList[0].pathNotes).toEqual("first");
+      expect(terria.measurableGeomList[1].pathNotes).toEqual("second");
+    });
+
     it("records the circle measurements when given a circle", async function () {
       item.asPath(
         [carto(11.34, 44.49), carto(11.35, 44.49)],

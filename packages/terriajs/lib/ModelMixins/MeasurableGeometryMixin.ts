@@ -43,13 +43,14 @@ function MeasurableGeometryMixin<T extends AbstractConstructor<MixinModel>>(
       circleCenter?: Cartographic,
       geomProperties?: Partial<MeasurableGeometry> | JsonObject
     ) {
-      if (indexPath && !this.terria.measurableGeometryManager[indexPath]) {
+      const managerIndex = indexPath ?? this.terria.measurableGeometryIndex;
+      while (!this.terria.measurableGeometryManager[managerIndex]) {
         this.terria.measurableGeometryManager.push(
           Object.freeze(new MeasurableGeometryManager(this.terria))
         );
       }
       this.terria.measurableGeometryManager[
-        this.terria.measurableGeometryIndex
+        managerIndex
       ].sampleFromCartographics(
         stopPoints,
         closeLoop ?? false,
