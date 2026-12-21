@@ -2,6 +2,7 @@ import { fireEvent, screen } from "@testing-library/react";
 import { runInAction } from "mobx";
 import Cesium from "../../../../lib/Models/Cesium";
 import Terria from "../../../../lib/Models/Terria";
+import { ConfigStrata } from "../../../../lib/Models/Config/ConfigStrata";
 import ViewerMode from "../../../../lib/Models/ViewerMode";
 import ViewState from "../../../../lib/ReactViewModels/ViewState";
 import SettingPanel from "../../../../lib/ReactViews/Map/Panels/SettingPanel";
@@ -30,6 +31,39 @@ describe("SettingPanel", function () {
       "settingPanel.terrain.showUnderground"
     );
   }
+
+  describe("map viewers", function () {
+    it("only shows viewers enabled in the config", function () {
+      runInAction(() => {
+        terria.configParameters.setValue(
+          ConfigStrata.definition,
+          "mapViewers",
+          ["2dcesium"]
+        );
+      });
+      renderWithContexts(<SettingPanel />, viewState);
+
+      expect(
+        screen.getByText("settingPanel.viewerModeLabels.Cesium2D")
+      ).toBeVisible();
+      expect(
+        screen.queryByText("settingPanel.viewerModeLabels.CesiumTerrain")
+      ).toBeNull();
+      expect(
+        screen.queryByText("settingPanel.viewerModeLabels.CesiumEllipsoid")
+      ).toBeNull();
+      expect(
+        screen.queryByText("settingPanel.viewerModeLabels.Leaflet")
+      ).toBeNull();
+      expect(
+        getComputedStyle(
+          screen
+            .getByText("settingPanel.viewerModeLabels.Cesium2D")
+            .closest("button")!
+        ).flexBasis
+      ).toBe("calc(100% - 5px)");
+    });
+  });
 
   describe("show underground features", function () {
     it("hides underground features by default", function () {

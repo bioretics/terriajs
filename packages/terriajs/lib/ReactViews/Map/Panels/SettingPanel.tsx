@@ -148,6 +148,9 @@ const SettingPanel: FC = observer(() => {
   };
 
   const currentViewer = mapViewMode(terria);
+  const availableMapViewModes = MAP_VIEW_MODES.filter((mode) =>
+    terria.configParameters.mapViewers.includes(mode)
+  );
 
   const useNativeResolution = terria.useNativeResolution;
   const nativeResolutionLabel = t(($) => $.settingPanel.nativeResolutionLabel, {
@@ -202,8 +205,8 @@ const SettingPanel: FC = observer(() => {
         <Box paddedVertically={1}>
           <Text as="label">{t(($) => $.settingPanel.mapView)}</Text>
         </Box>
-        <FlexGrid gap={1} elementsNo={4}>
-          {MAP_VIEW_MODES.map((mode) => (
+        <FlexGrid gap={1} elementsNo={availableMapViewModes.length || 1}>
+          {availableMapViewModes.map((mode) => (
             <SettingsButton
               key={mode}
               isActive={mode === currentViewer}
