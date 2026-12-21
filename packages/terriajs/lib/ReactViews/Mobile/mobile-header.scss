@@ -47,7 +47,7 @@
   border-radius: 4px;
 
   svg {
-    fill: #fff;
+    fill: variables.$text-light;
   }
 
   &[aria-pressed="true"] {
@@ -65,6 +65,7 @@
   svg {
     height: 28px;
     width: 28px;
+    fill: variables.$text-light;
   }
   .nowViewingCount {
     position: absolute;

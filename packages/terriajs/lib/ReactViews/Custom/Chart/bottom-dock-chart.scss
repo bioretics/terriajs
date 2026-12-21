@@ -13,18 +13,24 @@
   margin-top: auto;
   margin-bottom: auto;
   padding: 0 8px !important;
-  color: #ffffff !important;
+  color: variables.$text-light !important;
   background: variables.$color-primary !important;
-  border: 1px solid #ffffff !important;
+  border: 1px solid variables.$text-light !important;
   border-radius: 4px;
   text-align: center !important;
 
   &:hover,
   &:focus {
     box-shadow: inset 0 0 0 100px rgba(0, 0, 0, 0.1);
+    background: variables.$color-primary !important;
+    color: variables.$text-light !important;
+    border: 1px solid variables.$text-light !important;
+    opacity: 0.9;
   }
 
   &:disabled {
+    background: variables.$color-primary !important;
+    color: variables.$text-light !important;
     opacity: 0.3;
   }
 }
