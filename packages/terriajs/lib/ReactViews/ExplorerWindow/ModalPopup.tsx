@@ -89,7 +89,6 @@ const ModalPopup: FC<IProps> = (props) => {
           [Styles.isMounted]: props.isVisible && !inTransition
         })}
         aria-labelledby="modalTitle"
-        aria-describedby="modalDescription"
         role="dialog"
       >
         <button

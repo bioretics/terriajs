@@ -139,6 +139,7 @@ class ColorPanel extends React.Component<PropTypes, ColorPanelState> {
           >
             {t(($) => $.colorPanel.transparency)}
             <Input
+              aria-label={t(($) => $.colorPanel.transparency)}
               style={{ marginLeft: "8px" }}
               styledWidth="100px"
               min={0}
@@ -237,7 +238,7 @@ class ColorPanel extends React.Component<PropTypes, ColorPanelState> {
 }
 
 const Explanation = styled(TextSpan)`
-  opacity: 0.8;
+  color: ${(p) => p.theme.greyLighter};
   font-size: smaller;
   font-weight: lighter;
   font-style: italic;

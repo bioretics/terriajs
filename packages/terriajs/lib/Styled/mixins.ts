@@ -65,7 +65,7 @@ export const borderRadiusLeft = (radius: number | string) => `
 
 export const addBasicHoverStyles = () => `
   &:hover, &:focus {
-    opacity: 0.9;
+    box-shadow: inset 0 0 0 100px rgba(0, 0, 0, 0.1);
   }
 `;
 
