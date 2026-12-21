@@ -17,9 +17,26 @@ const openMenu = async (
 };
 
 describe("A dataset's menu", () => {
-  it("compares the dataset with a copy of it, either side of the splitter", async () => {
+  it("compares the dataset without creating a copy", async () => {
     const { terria, screen } = await renderOnMap(<Workbench />);
     const [streets] = await addDatasets(terria, ["Streets"]);
+
+    await openMenu(screen);
+    await userEvent.click(screen.getByRole("menuitem", { name: "Compare" }));
+
+    expect(terria.workbench.items).toHaveLength(1);
+    expect(streets.splitDirection).toBe(SplitDirection.RIGHT);
+    expect(terria.showSplitter).toBe(true);
+  });
+
+  it("can compare with a copy when configured", async () => {
+    const { terria, screen } = await renderOnMap(<Workbench />);
+    const [streets] = await addDatasets(terria, ["Streets"]);
+    runInAction(() =>
+      terria.configParameters.update(ConfigStrata.definition, {
+        enableCompareLayerCopy: true
+      })
+    );
 
     await openMenu(screen);
     await userEvent.click(screen.getByRole("menuitem", { name: "Compare" }));

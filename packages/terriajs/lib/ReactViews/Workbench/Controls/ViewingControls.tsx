@@ -165,11 +165,8 @@ const ViewingControls: React.FC<PropsType> = observer((props) => {
 
   const splitItem = useCallback(() => {
     const terria = item.terria;
-    const splitRef = new SplitItemReference(createGuid(), terria);
-
-    runInAction(async () => {
-      if (!hasTraits(item, SplitterTraits, "splitDirection")) return;
-
+    if (!hasTraits(item, SplitterTraits, "splitDirection")) return;
+    runInAction(() => {
       if (item.splitDirection === SplitDirection.NONE) {
         item.setTrait(
           CommonStrata.user,
@@ -177,15 +174,22 @@ const ViewingControls: React.FC<PropsType> = observer((props) => {
           SplitDirection.RIGHT
         );
       }
-
-      splitRef.setTrait(CommonStrata.user, "splitSourceItemId", item.uniqueId);
-      terria.addModel(splitRef);
       terria.showSplitter = true;
+    });
 
-      await splitRef.loadReference();
-      runInAction(() => {
-        const target = splitRef.target;
-        if (target) {
+    if (!terria.configParameters.enableCompareLayerCopy) return;
+
+    const splitRef = new SplitItemReference(createGuid(), terria);
+    splitRef.setTrait(CommonStrata.user, "splitSourceItemId", item.uniqueId);
+    terria.addModel(splitRef);
+    void splitRef
+      .loadReference()
+      .then(() => {
+        runInAction(() => {
+          const target = splitRef.target;
+          if (!target) {
+            return;
+          }
           target.setTrait(
             CommonStrata.user,
             "name",
@@ -193,8 +197,6 @@ const ViewingControls: React.FC<PropsType> = observer((props) => {
               name: getName(item)
             })
           );
-
-          // Set a direction opposite to the original item
           target.setTrait(
             CommonStrata.user,
             "splitDirection",
@@ -202,14 +204,10 @@ const ViewingControls: React.FC<PropsType> = observer((props) => {
               ? SplitDirection.RIGHT
               : SplitDirection.LEFT
           );
-        }
-      });
-
-      // Add it to terria.catalog, which is required so the new item can be shared.
-      addUserCatalogMember(terria, splitRef, {
-        open: false
-      });
-    });
+        });
+        return addUserCatalogMember(terria, splitRef, { open: false });
+      })
+      .catch((error: unknown) => terria.raiseErrorToUser(error));
   }, [item, t]);
 
   const openDiffTool = useCallback(() => {

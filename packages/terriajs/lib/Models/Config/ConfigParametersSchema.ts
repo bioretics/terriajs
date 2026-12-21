@@ -213,6 +213,10 @@ export const ConfigParametersSchema = z.strictObject({
    */
   disableSplitter: z.boolean().optional(),
   /**
+   * True to add a copy of a layer when comparing it.
+   */
+  enableCompareLayerCopy: z.boolean().optional(),
+  /**
    * True to disable the "Pedestrian mode" button.
    */
   disablePedestrianMode: z.boolean(),
@@ -599,6 +603,7 @@ export const CONFIG_DEFAULTS: z.output<typeof ConfigParametersSchema> = {
     progressiveLoading: false,
     loadLeafletTilesWithResource: false
   },
+  enableCompareLayerCopy: false,
   disablePedestrianMode: false,
   keepCatalogOpen: false,
   hideTerriaLogo: false,
