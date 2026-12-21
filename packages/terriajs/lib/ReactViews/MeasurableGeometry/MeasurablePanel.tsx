@@ -353,7 +353,12 @@ const MeasurablePanel = observer((props: Props) => {
     measurablePanelIsVisible,
     terria.measurableGeometryIndex,
     terria.measurableGeomList,
-    isMobile
+    isMobile,
+    currentGeom?.hasArea,
+    currentGeom?.isCircle,
+    currentGeom?.isFileUploaded,
+    currentGeom?.onlyPoints,
+    terria.mainViewer.viewerMode
   ]);
 
   useEffect(() => {

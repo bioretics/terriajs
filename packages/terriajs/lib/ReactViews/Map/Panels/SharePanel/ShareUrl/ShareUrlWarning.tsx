@@ -39,9 +39,12 @@ export const ShareUrlWarning: FC<IShareUrlWarningProps> = observer(
   ({ terria, viewState, callback }) => {
     const { t } = useTranslation();
 
+    const workbenchItemIds = new Set(terria.workbench.itemIds);
     const unshareableItems =
       terria.catalog.userAddedDataGroup.memberModels.filter(
-        (model) => !isShareable(terria)(model.uniqueId || "")
+        (model) =>
+          workbenchItemIds.has(model.uniqueId || "") &&
+          !isShareable(terria)(model.uniqueId || "")
       );
 
     if (
@@ -82,7 +85,7 @@ export const ShareUrlWarning: FC<IShareUrlWarningProps> = observer(
           >
             {unshareableItems.map((item, i) => {
               return (
-                <Li key={i}>
+                <Li key={item.uniqueId ?? i}>
                   <strong>{getName(item)}</strong>
                 </Li>
               );

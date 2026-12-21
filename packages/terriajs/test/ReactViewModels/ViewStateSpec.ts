@@ -193,7 +193,7 @@ describe("ViewState", function () {
       );
     }
 
-    function geometryOf(sourceItemId: string): MeasurableGeometry {
+    function geometryOf(sourceItemId: string | undefined): MeasurableGeometry {
       return {
         isClosed: false,
         hasArea: false,
@@ -204,7 +204,7 @@ describe("ViewState", function () {
     }
 
     /** Measuring on a workbench item is what opens the measurable panel. */
-    function measureOn(sourceItemId: string, index = 0) {
+    function measureOn(sourceItemId: string | undefined, index = 0) {
       runInAction(() => {
         terria.measurableGeomList[index] = geometryOf(sourceItemId);
       });
@@ -381,6 +381,26 @@ describe("ViewState", function () {
       expect(viewState.playPathPanelIsVisible).toBe(false);
       expect(viewState.measurableDownloadPanelIsVisible).toBe(false);
       expect(viewState.getMeasurableGeomSnapshot("layer-a")).toBeUndefined();
+    });
+
+    it("closes the measurable panel when all workbench items are removed", function () {
+      putOnWorkbench("layer-a");
+      measureOn(undefined);
+
+      expect(viewState.measurablePanelIsVisible).toBe(true);
+
+      runInAction(() => terria.workbench.removeAll());
+
+      expect(viewState.measurablePanelIsVisible).toBe(false);
+    });
+
+    it("closes the measurable panel when its source is removed", function () {
+      const [measuredLayer] = putOnWorkbench("layer-a", "layer-b");
+      measureOn("layer-a");
+
+      runInAction(() => terria.workbench.remove(measuredLayer));
+
+      expect(viewState.measurablePanelIsVisible).toBe(false);
     });
 
     it("leaves the panels of an item still on the workbench alone", function () {

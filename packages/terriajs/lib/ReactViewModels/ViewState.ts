@@ -921,6 +921,7 @@ export default class ViewState {
   @action
   closePanelsOfRemovedSourceItems() {
     const itemIds = this.terria.workbench.itemIds;
+    const noWorkbenchItems = itemIds.length === 0;
     const removed = (id: string | undefined): id is string =>
       id !== undefined && !itemIds.includes(id);
 
@@ -932,7 +933,7 @@ export default class ViewState {
     }
     if (
       this.measurablePanelIsVisible &&
-      removed(this.measurablePanelSourceItemId)
+      (noWorkbenchItems || removed(this.measurablePanelSourceItemId))
     ) {
       this.closeMeasurablePanel();
       // Also close the chart panel when the measurable panel's layer is removed
