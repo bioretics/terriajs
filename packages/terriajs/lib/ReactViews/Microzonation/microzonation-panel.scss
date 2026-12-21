@@ -141,10 +141,11 @@
   }
 }
 
-a {
+.detailTable a,
+.table a {
   font-size: variables.$font-size-mid-mini;
   font-weight: variables.$font-weight-bold;
-  color: #64b5f6;
+  color: #72bcf8;
   text-decoration: none;
 
   &:hover {
@@ -165,11 +166,10 @@ a {
   a {
     font-size: variables.$font-size-mid-mini;
     font-weight: variables.$font-weight-bold;
-    color: #64b5f6;
+    color: #a6d4fa;
     text-decoration: none;
 
     &:hover {
-      color: #90caf9;
       text-decoration: underline;
     }
   }
