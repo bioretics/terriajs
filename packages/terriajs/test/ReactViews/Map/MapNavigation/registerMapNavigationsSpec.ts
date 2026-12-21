@@ -1,10 +1,12 @@
 import { runInAction } from "mobx";
 import Terria from "../../../../lib/Models/Terria";
+import { ConfigStrata } from "../../../../lib/Models/Config/ConfigStrata";
 import ViewState from "../../../../lib/ReactViewModels/ViewState";
 import {
   MeasureLineTool,
   MeasurePointTool
 } from "../../../../lib/ReactViews/Map/MapNavigation/Items/MeasureTools";
+import { MyLocation } from "../../../../lib/ReactViews/Map/MapNavigation/Items/MyLocation";
 import { registerMapNavigations } from "../../../../lib/ReactViews/Map/MapNavigation/registerMapNavigations";
 
 describe("registerMapNavigations", function () {
@@ -26,6 +28,24 @@ describe("registerMapNavigations", function () {
   it("registers the measure tools", function () {
     expect(controllerFor(MeasureLineTool.id)).toBeDefined();
     expect(controllerFor(MeasurePointTool.id)).toBeDefined();
+  });
+
+  it("does not register My Location when disabled in config", function () {
+    const disabledTerria = new Terria({ baseUrl: "./" });
+    const disabledViewState = new ViewState({ terria: disabledTerria });
+    runInAction(() =>
+      disabledTerria.configParameters.setValue(
+        ConfigStrata.user,
+        "useMyLocationFromDesktop",
+        false
+      )
+    );
+
+    registerMapNavigations(disabledViewState);
+
+    expect(disabledTerria.mapNavigationModel.findItem(MyLocation.id)).toBe(
+      undefined
+    );
   });
 
   it("keeps the registered controllers when called again", function () {

@@ -13,10 +13,17 @@ type MyLocationButtonProps = {
 /** Finds the user, zooms the map to them and marks them on it */
 const MyLocationButton = ({
   className
-}: MyLocationButtonProps): ReactElement => {
+}: MyLocationButtonProps): ReactElement | null => {
   const { terria } = useViewState();
   const { t } = useTranslation();
   const [userLocation] = useState(() => new UserLocation(terria));
+
+  if (
+    !terria.configParameters.useMyLocationFromDesktop ||
+    terria.configParameters.disableMyLocation
+  ) {
+    return null;
+  }
 
   return (
     <Button

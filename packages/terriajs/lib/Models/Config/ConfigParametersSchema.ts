@@ -205,6 +205,10 @@ export const ConfigParametersSchema = z.strictObject({
    */
   nextExperimentalFeatures: NextExperimentalFeaturesSchema,
   /**
+   * Whether to show the My Location button in map navigation.
+   */
+  useMyLocationFromDesktop: z.boolean(),
+  /**
    * True to disable the "Centre map at your current location" button.
    */
   disableMyLocation: z.boolean().optional(),
@@ -605,6 +609,7 @@ export const CONFIG_DEFAULTS: z.output<typeof ConfigParametersSchema> = {
   },
   enableCompareLayerCopy: false,
   disablePedestrianMode: false,
+  useMyLocationFromDesktop: true,
   keepCatalogOpen: false,
   hideTerriaLogo: false,
   persistViewerMode: true,

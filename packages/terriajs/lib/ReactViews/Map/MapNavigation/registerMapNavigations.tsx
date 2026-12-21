@@ -77,16 +77,21 @@ export const registerMapNavigations = (viewState: ViewState) => {
     render: <ZoomControl terria={terria} viewState={viewState} />
   });
 
-  const myLocation = new MyLocation({ terria });
-  mapNavigationModel.addItem({
-    id: MyLocation.id,
-    name: "translate#location.location",
-    title: "translate#location.centreMap",
-    location: "TOP",
-    controller: myLocation,
-    screenSize: undefined,
-    order: 6
-  });
+  if (
+    terria.configParameters.useMyLocationFromDesktop &&
+    !terria.configParameters.disableMyLocation
+  ) {
+    const myLocation = new MyLocation({ terria });
+    mapNavigationModel.addItem({
+      id: MyLocation.id,
+      name: "translate#location.location",
+      title: "translate#location.centreMap",
+      location: "TOP",
+      controller: myLocation,
+      screenSize: undefined,
+      order: 6
+    });
+  }
 
   const toggleSplitterController = new ToggleSplitterController(viewState);
   mapNavigationModel.addItem({

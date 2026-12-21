@@ -7,9 +7,18 @@ describe("createTerriaConfig", function () {
     const config = createTerriaConfig();
 
     expect(config.appName).toBe("TerriaJS App");
+    expect(config.useMyLocationFromDesktop).toBe(true);
     expect(config.welcomeMessageVideo.videoTitle).toBe(
       "Getting started with the map"
     );
+  });
+
+  it("allows applications to hide the My Location button", function () {
+    const config = createTerriaConfig(undefined, {
+      useMyLocationFromDesktop: false
+    });
+
+    expect(config.useMyLocationFromDesktop).toBe(false);
   });
 
   it("overrides a top-level default", function () {

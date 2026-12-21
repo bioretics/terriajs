@@ -1,5 +1,8 @@
+import { render } from "vitest-browser-react";
+import { runInAction } from "mobx";
 import { describe, expect, it } from "vitest";
 import { userEvent } from "vitest/browser";
+import { ConfigStrata } from "../../../../Models/Config/TerriaConfig";
 import { ViewStateProvider } from "../../../../ReactViewModels/ViewStateContext";
 import { expectClassNames } from "../../../test/expectClassNames";
 import { renderOnMap } from "../../../test/renderOnMap";
@@ -7,6 +10,50 @@ import { createTerria } from "../../../test/terria";
 import { MyLocationButton } from "../MyLocationButton";
 
 describe("MyLocationButton", () => {
+  it("is hidden when the config disables it", async () => {
+    const { viewState } = createTerria();
+    runInAction(() =>
+      viewState.terria.configParameters.setValue(
+        ConfigStrata.user,
+        "useMyLocationFromDesktop",
+        false
+      )
+    );
+    const screen = await render(
+      <ViewStateProvider viewState={viewState}>
+        <MyLocationButton />
+      </ViewStateProvider>
+    );
+
+    expect(
+      screen.container.querySelector(
+        'button[aria-label="Centre map at your current location"]'
+      )
+    ).toBeNull();
+  });
+
+  it("respects the existing disableMyLocation option", async () => {
+    const { viewState } = createTerria();
+    runInAction(() =>
+      viewState.terria.configParameters.setValue(
+        ConfigStrata.user,
+        "disableMyLocation",
+        true
+      )
+    );
+    const screen = await render(
+      <ViewStateProvider viewState={viewState}>
+        <MyLocationButton />
+      </ViewStateProvider>
+    );
+
+    expect(
+      screen.container.querySelector(
+        'button[aria-label="Centre map at your current location"]'
+      )
+    ).toBeNull();
+  });
+
   // Finding, centring on and marking the user is UserLocation's, tested there
   it("asks the browser where the user is, and says why it couldn't tell", async () => {
     const { terria, screen } = await renderOnMap(<MyLocationButton />);
