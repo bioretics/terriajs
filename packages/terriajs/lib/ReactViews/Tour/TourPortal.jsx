@@ -12,7 +12,7 @@
 import { autorun } from "mobx";
 import { observer } from "mobx-react";
 import PropTypes from "prop-types";
-import { useEffect } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useTheme, withTheme } from "styled-components";
 import Box from "../../Styled/Box";
@@ -26,6 +26,7 @@ import { useWindowSize } from "../Hooks/useWindowSize";
 import { useViewState } from "../Context";
 import { applyTranslationIfExists } from "../../Language/languageHelpers";
 import {
+  clampTourPosition,
   calculateLeftPosition,
   calculateTopPosition,
   getOffsetsFromTourPoint
@@ -86,6 +87,37 @@ export const TourExplanation = ({
 }) => {
   const { t } = useTranslation();
   const theme = useTheme();
+  const explanationRef = useRef(null);
+  const [clampedPosition, setClampedPosition] = useState(null);
+
+  useLayoutEffect(() => {
+    if (!active) return;
+
+    const updatePosition = () => {
+      const explanation = explanationRef.current;
+      if (!explanation) return;
+
+      const rectangle = explanation.getBoundingClientRect();
+      const position = clampTourPosition(
+        Number.parseFloat(topStyle) || 0,
+        Number.parseFloat(leftStyle) || 0,
+        rectangle.width,
+        rectangle.height,
+        window.innerWidth,
+        window.innerHeight
+      );
+      setClampedPosition((previous) =>
+        previous?.top === position.top && previous?.left === position.left
+          ? previous
+          : position
+      );
+    };
+
+    updatePosition();
+    window.addEventListener("resize", updatePosition);
+    return () => window.removeEventListener("resize", updatePosition);
+  }, [active, topStyle, leftStyle]);
+
   if (!active) {
     // Tour explanation requires the various positioning even if only just
     // showing the "tour indicator" button, as it is offset against the caret
@@ -119,11 +151,17 @@ export const TourExplanation = ({
   }
   return (
     <TourExplanationBox
+      ref={explanationRef}
       paddedRatio={3}
       column
       style={{
-        top: topStyle,
-        left: leftStyle
+        position: "fixed",
+        top: clampedPosition ? `${clampedPosition.top}px` : topStyle,
+        left: clampedPosition ? `${clampedPosition.left}px` : leftStyle,
+        maxWidth: "calc(100vw - 16px)",
+        maxHeight: "calc(100vh - 16px)",
+        overflowY: "auto",
+        boxSizing: "border-box"
       }}
     >
       <CloseButton

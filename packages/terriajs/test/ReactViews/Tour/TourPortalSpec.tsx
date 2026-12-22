@@ -5,7 +5,24 @@ import { act } from "react";
 import Terria from "../../../lib/Models/Terria";
 import ViewState from "../../../lib/ReactViewModels/ViewState";
 import TourPortal from "../../../lib/ReactViews/Tour/TourPortal";
+import { clampTourPosition } from "../../../lib/ReactViews/Tour/tour-helpers";
 import { renderWithContexts } from "../withContext";
+
+describe("clampTourPosition", function () {
+  it("keeps a tour explanation inside the viewport near the bottom-right edge", function () {
+    expect(clampTourPosition(700, 900, 345, 180, 1024, 768)).toEqual({
+      top: 580,
+      left: 671
+    });
+  });
+
+  it("keeps a tour explanation at least 8 pixels from the top-left edges", function () {
+    expect(clampTourPosition(-20, -40, 345, 180, 1024, 768)).toEqual({
+      top: 8,
+      left: 8
+    });
+  });
+});
 
 describe("TourPortal", function () {
   let terria: Terria;

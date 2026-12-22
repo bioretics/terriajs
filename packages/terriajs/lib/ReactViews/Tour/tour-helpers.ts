@@ -100,3 +100,18 @@ export function calculateTopPosition(helpScreen: HelpScreen) {
   topPosition += helpScreen.offsetTop || 0;
   return topPosition;
 }
+
+export function clampTourPosition(
+  top: number,
+  left: number,
+  boxWidth: number,
+  boxHeight: number,
+  viewportWidth: number,
+  viewportHeight: number
+) {
+  const margin = 8;
+  return {
+    top: Math.max(margin, Math.min(top, viewportHeight - boxHeight - margin)),
+    left: Math.max(margin, Math.min(left, viewportWidth - boxWidth - margin))
+  };
+}
