@@ -41,6 +41,7 @@ interface LocationSearchResultsProps {
   searchResult: SearchProviderResult;
   onLocationClick: (result: SearchResultModel) => void;
   locationSearchText: string;
+  hideWhenNoResults?: boolean;
 }
 
 const LocationSearchResults: React.FC<LocationSearchResultsProps> = observer(
@@ -48,7 +49,8 @@ const LocationSearchResults: React.FC<LocationSearchResultsProps> = observer(
     searchResult,
     terria,
     locationSearchText,
-    onLocationClick
+    onLocationClick,
+    hideWhenNoResults = false
   }: LocationSearchResultsProps) => {
     const [isExpanded, setIsExpanded] = useState(false);
     // Fork (rer3d): open/close state for non-location providers
@@ -89,6 +91,15 @@ const LocationSearchResults: React.FC<LocationSearchResultsProps> = observer(
         : searchResult.results;
       return validResults;
     }, [searchResult.results, terria]);
+
+    if (
+      hideWhenNoResults &&
+      validResults.length === 0 &&
+      !searchResult.isSearching &&
+      !searchResult.isWaitingToStartSearch
+    ) {
+      return null;
+    }
 
     const searchProvider: LocationSearchProviderMixin.Instance =
       searchResult.searchProvider as unknown as LocationSearchProviderMixin.Instance;

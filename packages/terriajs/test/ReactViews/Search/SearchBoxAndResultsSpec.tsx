@@ -9,6 +9,7 @@ import MapboxSearchProvider, {
   MapboxGeocodingResponse
 } from "../../../lib/Models/SearchProviders/MapboxSearchProvider";
 import NominatimSearchProvider from "../../../lib/Models/SearchProviders/NominatimSearchProvider";
+import SearchResult from "../../../lib/Models/SearchProviders/SearchResult";
 import Terria from "../../../lib/Models/Terria";
 import ViewState from "../../../lib/ReactViewModels/ViewState";
 import SearchBoxAndResults from "../../../lib/ReactViews/Search/SearchBoxAndResults";
@@ -99,6 +100,44 @@ describe("SearchBoxAndResults", function () {
     expect(
       screen.queryByText("search.searchInDataCatalog")
     ).not.toBeInTheDocument();
+  });
+
+  it("hides catalog item results when there are no matches", function () {
+    runInAction(() => {
+      viewState.searchState.locationSearchText = "Palazzo Accursio";
+      viewState.searchState.showLocationSearchResults = true;
+    });
+
+    renderWithContexts(
+      <TerriaThemeProvider>
+        <SearchBoxAndResults placeholder="Search" />
+      </TerriaThemeProvider>,
+      viewState
+    );
+
+    expect(screen.queryByText("unknown (0)")).not.toBeInTheDocument();
+  });
+
+  it("shows catalog item results when there is a match", function () {
+    runInAction(() => {
+      viewState.searchState.locationSearchText = "Palazzo Accursio";
+      viewState.searchState.showLocationSearchResults = true;
+      viewState.searchState.catalogItemsSearchProvider!.searchResult.results.push(
+        new SearchResult({
+          name: "Palazzo Accursio",
+          location: { longitude: 11.3416, latitude: 44.4943 }
+        })
+      );
+    });
+
+    renderWithContexts(
+      <TerriaThemeProvider>
+        <SearchBoxAndResults placeholder="Search" />
+      </TerriaThemeProvider>,
+      viewState
+    );
+
+    expect(screen.getByText("Palazzo Accursio")).toBeVisible();
   });
 
   it("renders with an input & no SearchInDataCatalog when showSearchInCatalog is false", function () {

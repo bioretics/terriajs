@@ -259,6 +259,7 @@ export const SearchBoxAndResults: FC<SearchBoxAndResultsProps> = observer(
                       searchState.catalogItemsSearchProvider.searchResult
                     }
                     locationSearchText={locationSearchText}
+                    hideWhenNoResults
                     onLocationClick={(result) => {
                       if (result.location) {
                         addMarker(viewState.terria, {
