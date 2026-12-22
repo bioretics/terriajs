@@ -1,5 +1,6 @@
 import i18next from "i18next";
 import { runInAction } from "mobx";
+import { getName } from "../../ModelMixins/CatalogMemberMixin";
 import { BaseModel } from "../Definition/Model";
 
 type CatalogAccessControlledMember = BaseModel & {
@@ -131,4 +132,122 @@ export function ensureCatalogMemberAccess(item: BaseModel): boolean {
 
   showCatalogAccessDeniedMessage(item);
   return false;
+}
+
+/** True when the member has a group restriction (directly or inherited). */
+export function isCatalogMemberAccessControlled(item: BaseModel): boolean {
+  return getCatalogAllowedGroups(item) !== undefined;
+}
+
+/** Whether this member may be loaded when restoring a share/init snapshot. */
+export function canRestoreCatalogMemberOnShare(item: BaseModel): boolean {
+  return canAccessCatalogMember(item);
+}
+
+export type ShareRestoreSkipReason = "authenticationRequired" | "accessDenied";
+
+export interface ShareRestoreAccessSummary {
+  loaded: BaseModel[];
+  skipped: Array<{ item: BaseModel; reason: ShareRestoreSkipReason }>;
+}
+
+/** Layers deferred during share restore until the user signs in. */
+export interface ShareRestorePendingLogin {
+  itemUniqueIds: readonly string[];
+  displayNames?: readonly string[];
+}
+
+export function partitionShareRestoreSkips(
+  summary: ShareRestoreAccessSummary
+): {
+  authRequired: ShareRestoreAccessSummary["skipped"];
+  accessDenied: ShareRestoreAccessSummary["skipped"];
+} {
+  return {
+    authRequired: summary.skipped.filter(
+      (s) => s.reason === "authenticationRequired"
+    ),
+    accessDenied: summary.skipped.filter((s) => s.reason === "accessDenied")
+  };
+}
+
+function shareRestoreSkipReason(item: BaseModel): ShareRestoreSkipReason {
+  return item.terria.isAuthenticated
+    ? "accessDenied"
+    : "authenticationRequired";
+}
+
+/**
+ * Splits share workbench candidates into loadable and skipped access-controlled
+ * members, preserving order among loadable items.
+ */
+export function summarizeShareWorkbenchAccess(
+  candidates: readonly BaseModel[]
+): ShareRestoreAccessSummary {
+  const loaded: BaseModel[] = [];
+  const skipped: ShareRestoreAccessSummary["skipped"] = [];
+
+  candidates.forEach((item) => {
+    if (canAccessCatalogMember(item)) {
+      loaded.push(item);
+    } else if (isCatalogMemberAccessControlled(item)) {
+      skipped.push({ item, reason: shareRestoreSkipReason(item) });
+    } else {
+      loaded.push(item);
+    }
+  });
+
+  return { loaded, skipped };
+}
+
+/** One aggregated modal after share restore when some restricted layers were skipped. */
+export function showShareRestoreAccessSummaryMessage(
+  summary: ShareRestoreAccessSummary
+): void {
+  if (summary.skipped.length === 0) {
+    return;
+  }
+
+  const names = summary.skipped.map(({ item }) => getName(item)).join(", ");
+  const authCount = summary.skipped.filter(
+    (s) => s.reason === "authenticationRequired"
+  ).length;
+  const deniedCount = summary.skipped.filter(
+    (s) => s.reason === "accessDenied"
+  ).length;
+  const count = summary.skipped.length;
+  const terria = summary.skipped[0].item.terria;
+
+  let header: string;
+  let message: string;
+
+  if (authCount === count) {
+    header = i18next.t(($) => $.access.authenticationRequiredTitle);
+    message = i18next.t(($) => $.share.restoreSkippedAuthenticationMessage, {
+      count,
+      names
+    });
+  } else if (deniedCount === count) {
+    header = i18next.t(($) => $.access.accessDeniedTitle);
+    message = i18next.t(($) => $.share.restoreSkippedAccessDeniedMessage, {
+      count,
+      names
+    });
+  } else {
+    header = i18next.t(($) => $.share.restoreSkippedMixedTitle);
+    message = i18next.t(($) => $.share.restoreSkippedMixedMessage, {
+      count,
+      names,
+      authCount,
+      deniedCount
+    });
+  }
+
+  runInAction(() => {
+    terria.messageModal = {
+      isVisible: true,
+      header,
+      message
+    };
+  });
 }

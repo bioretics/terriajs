@@ -57,7 +57,8 @@ export async function activateStory(scene: Story, terria: Terria) {
           await terria.applyInitData({
             initData: withoutDevicePreferences(initSource),
             replaceStratum: true,
-            canUnsetFeaturePickingState: true
+            canUnsetFeaturePickingState: true,
+            fromShareRestore: true
           });
         } catch (e) {
           errors.push(TerriaError.from(e));
