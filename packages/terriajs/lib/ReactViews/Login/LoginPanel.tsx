@@ -100,11 +100,23 @@ const LoginPanel = observer((props: Props) => {
       });
       resource
         .fetch()
-        ?.then((res) => {
+        ?.then(async (res) => {
           if (res) {
-            terria.userAuthToken = header;
-            terria.userProfile = parseFirstGroupFromXml(String(res));
-            viewState.isLoginPanelVisible = false;
+            const profile = parseFirstGroupFromXml(String(res));
+            if (!profile) {
+              setMessageType("error");
+              setMessageKey("login.loginPanelGenericError");
+              return;
+            }
+            runInAction(() => {
+              terria.userAuthToken = header;
+              terria.userProfile = profile;
+            });
+            await terria.resumeShareRestoreAfterLogin();
+            runInAction(() => {
+              viewState.shareRestoreLoginContext = undefined;
+              viewState.isLoginPanelVisible = false;
+            });
           }
         })
         .catch((e) => {
@@ -131,6 +143,8 @@ const LoginPanel = observer((props: Props) => {
 
   const cancel = () => {
     runInAction(() => {
+      terria.dismissShareRestorePendingLogin();
+      viewState.shareRestoreLoginContext = undefined;
       viewState.isLoginPanelVisible = false;
     });
   };
@@ -156,6 +170,19 @@ const LoginPanel = observer((props: Props) => {
           </div>
         </div>
         <div className={Styles.body}>
+          {viewState.shareRestoreLoginContext && (
+            <div
+              className={classNames(Styles.messageBox, Styles.messageInfo)}
+              style={{ marginBottom: "12px" }}
+            >
+              <Text style={{ textAlign: "center", fontSize: "0.8em" }}>
+                {t(($) => $.share.restoreLoginPromptMessage, {
+                  count: viewState.shareRestoreLoginContext.count,
+                  names: viewState.shareRestoreLoginContext.names
+                })}
+              </Text>
+            </div>
+          )}
           <div className={Styles.fieldGroup}>
             <Text
               textLight
