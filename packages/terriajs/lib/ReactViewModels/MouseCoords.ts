@@ -126,6 +126,8 @@ export default class MouseCoords {
     terria: Terria,
     screenPosition: Cartesian2
   ): void {
+    this.screenPosition = Cartesian2.clone(screenPosition, this.screenPosition);
+
     if (!terria.cesium) {
       return;
     }

@@ -90,6 +90,13 @@ describe("MouseCoords", function () {
         expect(props.screenPosition).toEqual(new Cartesian2(100, 200));
         expect(props.scenePosition).toBe(scenePosition);
       });
+
+      it("keeps a copy of the screen position", function () {
+        const position = new Cartesian2(100, 200);
+        mouseCoords.updateCoordinatesFromCesium(terria, position);
+        position.x = 0;
+        expect(mouseCoords.screenPosition).toEqual(new Cartesian2(100, 200));
+      });
     });
 
     describe("for Leaflet", function () {
