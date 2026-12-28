@@ -1291,6 +1291,7 @@ export default class Cesium extends GlobeOrMap {
       complete: releaseInputs,
       cancel: releaseInputs
     });
+    this.notifyRepaintRequired();
   }
 
   // The point on the globe the camera looks at, or the horizon when it looks

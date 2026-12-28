@@ -211,6 +211,16 @@ describeIfSupported("Cesium Model", function () {
         Cartesian3.distance(cesium.scene.camera.position, focus())
       ).toBeCloseTo(distance * 3, -1);
     });
+
+    it("wake the render loop when it is paused", function () {
+      cesium.cesiumWidget.useDefaultRenderLoop = false;
+      cesium.zoomIn();
+      expect(cesium.cesiumWidget.useDefaultRenderLoop).toBe(true);
+
+      cesium.cesiumWidget.useDefaultRenderLoop = false;
+      cesium.zoomOut();
+      expect(cesium.cesiumWidget.useDefaultRenderLoop).toBe(true);
+    });
   });
 
   describe("zoomTo", function () {
